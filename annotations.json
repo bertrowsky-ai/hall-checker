@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "facilities": {
+    "15": "Sporthalle gesamt",
+    "16": "Halle A",
+    "17": "Halle B",
+    "18": "Halle C",
+    "19": "Kletterhalle",
+    "20": "Zuschauerbereich",
+    "22": "Volksschulhalle"
+  }
+}

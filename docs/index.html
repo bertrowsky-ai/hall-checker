@@ -1,0 +1,2617 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termin-Finder – wiederkehrende Termine</title>
+  <style>
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --ink: #17202a;
+  --muted: #5c6b7a;
+  --border: #d8e0e8;
+  --accent: #0b6e4f;
+  --accent-ink: #ffffff;
+  --green: #1f9d55;
+  --red: #c0392b;
+  --amber: #b7791f;
+  --gray: #8a97a3;
+  --shadow: 0 2px 10px rgba(20, 40, 60, .08);
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+header {
+  background: linear-gradient(120deg, #0b6e4f, #125a73);
+  color: #fff;
+  padding: 22px 28px;
+}
+header h1 { margin: 0 0 4px; font-size: 24px; }
+header p { margin: 0; opacity: .9; }
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255,255,255,.18);
+  border: 1px solid rgba(255,255,255,.35);
+}
+.badge.demo { background: #b7791f; border-color: #b7791f; }
+main { max-width: 1200px; margin: 24px auto; padding: 0 20px 60px; }
+nav.tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+nav.tabs button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 9px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+}
+nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; margin-bottom: 18px; }
+.panel h2 { margin: 0 0 6px; font-size: 19px; }
+.panel > p.hint { margin: 0 0 18px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label, fieldset legend { font-weight: 600; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+input[type="date"], input[type="number"], input[type="time"], select, textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid #3aa57b; outline-offset: 1px; }
+fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 0; }
+fieldset legend { padding: 0 6px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+button.primary, button.secondary, button.ghost {
+  border-radius: 7px;
+  padding: 9px 15px;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+button.primary { background: var(--accent); color: #fff; }
+button.secondary { background: #e8f2ed; color: var(--accent); border-color: #bcd9cc; }
+button.ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.notice { border-left: 4px solid var(--amber); background: #fff8e8; padding: 10px 14px; border-radius: 6px; color: #6b5015; }
+.notice.danger { border-color: var(--red); background: #fdecea; color: #7b241c; }
+.notice.ok { border-color: var(--green); background: #eaf7ef; color: #145b34; }
+.results-controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+.result-card { border: 1px solid var(--border); border-radius: 9px; padding: 16px; margin-bottom: 12px; cursor: pointer; }
+.result-card:hover { border-color: var(--accent); }
+.result-card.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.result-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+.result-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 16px; margin: 10px 0 6px; font-size: 13px; }
+.result-summary b { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.score { font-size: 22px; font-weight: 800; color: var(--accent); }
+.metrics { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.metric { background: #f1f5f8; padding: 4px 9px; border-radius: 6px; font-size: 13px; }
+.explain { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
+.timeline { display: flex; gap: 4px; flex-wrap: wrap; }
+.dot { width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(0,0,0,.12); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 10px; font-weight: 700; color: #111; }
+.dot.available { background: var(--green); }
+.dot.conflict { background: var(--red); }
+.dot.unknown { background: var(--gray); }
+.dot.excluded { background: repeating-linear-gradient(45deg, #ddd, #ddd 3px, #fff 3px, #fff 6px); }
+.dot.edited { outline: 2px solid #2c6fbb; outline-offset: 1px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; color: var(--muted); }
+.row-edited { background: #eef4fb; }
+.source-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.source-list li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.empty { color: var(--muted); padding: 18px 0; }
+.hidden { display: none !important; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }
+/* Search form */
+.form-panel { padding-bottom: 18px; }
+.section-block { padding: 16px 0; border-top: 1px solid var(--border); }
+.section-block:first-of-type { border-top: 0; padding-top: 4px; }
+.section-block h3 { margin: 0 0 10px; font-size: 15px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+.step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e8f2ed; color: var(--accent); font-size: 12px; font-weight: 700; }
+.field-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.field-row .field { flex: 1 1 150px; min-width: 130px; }
+.field-row .field.compact { flex: 0 1 150px; }
+.field-row .field.grow { flex: 2 1 260px; }
+.field label, .field span { font-size: 12px; }
+.suffix, .range { display: flex; align-items: center; gap: 6px; }
+.suffix input { flex: 1 1 60px; min-width: 60px; }
+.suffix span, .range span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.range input { min-width: 0; flex: 1 1 90px; }
+.compact-fieldset { margin-top: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips .check {
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; background: #fff;
+  font-size: 13px; cursor: pointer; transition: border-color .12s, background .12s;
+}
+.chips .check:has(input:checked) { border-color: var(--accent); background: #e8f2ed; color: var(--accent); font-weight: 600; }
+.facility-chips .check { border-radius: 8px; }
+details { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+details summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px; }
+details[open] summary { color: var(--accent); margin-bottom: 6px; }
+.sticky-actions { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 4px; }
+.hint.small { font-size: 12px; margin-bottom: 8px; }
+
+/* Availability calendar */
+.calendar-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.calendar-controls #calMonthLabel { min-width: 150px; font-size: 17px; }
+.calendar-controls button.ghost { padding: 5px 11px; font-size: 18px; line-height: 1; }
+.calendar-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,.12); }
+.swatch.available { background: var(--green); }
+.swatch.occupied { background: var(--red); }
+.swatch.partial { background: var(--amber); }
+.swatch.unknown { background: var(--gray); }
+.swatch.range { background: transparent; border: 2px solid #2c6fbb; }
+.cal-weekdays, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-weekdays { margin-bottom: 6px; }
+.cal-weekdays div { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+.cal-week { margin-bottom: 6px; }
+.cal-cell {
+  min-height: 66px; border: 1px solid var(--border); border-radius: 7px; padding: 6px;
+  background: #fff; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+}
+.cal-cell.empty-day { background: #f8fafc; cursor: default; border-style: dashed; }
+.cal-cell.no-data { opacity: .65; }
+.cal-cell.in-range { border-color: #2c6fbb; box-shadow: inset 0 0 0 1px #2c6fbb; }
+.cal-cell.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-cell .day-num { font-weight: 700; font-size: 13px; }
+.cal-cell .day-count { font-size: 11px; color: var(--muted); }
+.day-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #e5e9ed; }
+.day-bar i { display: block; height: 100%; }
+.day-bar .available { background: var(--green); }
+.day-bar .occupied { background: var(--red); }
+.day-bar .partial { background: var(--amber); }
+.day-bar .unknown { background: #d4dbe2; }
+.cal-detail { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 14px; overflow-x: auto; }
+.cal-detail h3 { margin: 0 0 6px; font-size: 15px; }
+.detail-summary { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.hour-grid { display: grid; grid-template-columns: 170px repeat(33, minmax(18px, 1fr)); gap: 2px; align-items: center; min-width: 940px; }
+.hour-grid .hour-head { font-size: 10px; color: var(--muted); text-align: center; }
+.hour-grid .row-label { font-size: 12px; font-weight: 600; padding-right: 6px; }
+.hour-cell { height: 24px; border-radius: 4px; border: 1px solid rgba(0,0,0,.1); cursor: help; }
+.hour-cell.available { background: var(--green); }
+.hour-cell.occupied { background: var(--red); }
+.hour-cell.partial { background: var(--amber); }
+.hour-cell.unknown { background: #d4dbe2; }
+.hour-cell.no-data { background: repeating-linear-gradient(45deg, #f1f3f5, #f1f3f5 3px, #fff 3px, #fff 6px); }
+.hour-cell.segment { display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 10px; font-weight: 600; }
+.hour-cell.segment.available, .hour-cell.segment.occupied, .hour-cell.segment.no-data { color: #fff; }
+.hour-cell.segment.partial, .hour-cell.segment.unknown { color: #1f2937; }
+.range-summary { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 8px; }
+.range-row { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 12px; }
+.range-label { min-width: 170px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { padding: 2px 7px; border-radius: 10px; background: #eef1f4; color: #1f2937; }
+.chip.available { background: #dcfce7; }
+.chip.occupied { background: #fee2e2; }
+.chip.partial { background: #fff1cf; }
+.chip.unknown { background: #e5e9ed; }
+
+@media (max-width: 700px) {
+  header { padding: 18px; }
+  .panel { padding: 16px; }
+  table { font-size: 12px; }
+  .field-row .field, .field-row .field.compact, .field-row .field.grow { flex: 1 1 100%; }
+  .cal-cell { min-height: 56px; padding: 4px; }
+  .cal-weekdays, .cal-week { gap: 3px; }
+}
+
+  </style>
+</head>
+<body>
+<header>
+  <h1>Termin-Finder</h1>
+  <p>Wiederkehrende Termine finden – Verarbeitung im Browser, ohne Reservierungsversand und ohne Automatisierung.</p>
+  <p><span id="modeBadge" class="badge">Keine Daten geladen</span></p>
+</header>
+<main>
+  <nav class="tabs" aria-label="Bereiche">
+    <button type="button" data-tab="search" class="active">Suche</button>
+    <button type="button" data-tab="calendar">Kalender</button>
+    <button type="button" data-tab="results">Ergebnisse</button>
+    <button type="button" data-tab="editor">Terminplan</button>
+    <button type="button" data-tab="reservation">Reservierung</button>
+  </nav>
+
+  <section id="tab-search">
+    <div class="panel">
+      <h2>1. Verfügbarkeiten laden</h2>
+      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Für aktuellere Daten kann in einer Copilot-Session eine neue Datei erzeugt und hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
+      <div class="actions">
+        <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
+        <button id="clearImports" type="button" class="ghost">Geladene Daten entfernen</button>
+        <button id="demoButton" type="button" class="secondary">Demo-Modus (synthetische Daten)</button>
+      </div>
+      <div id="status" class="notice ok" role="status" style="margin-top:12px">Noch keine Daten geladen. availability.json auswählen oder Demo starten.</div>
+      <ul id="sourceList" class="source-list"></ul>
+    </div>
+
+    <form id="searchForm">
+      <div class="panel form-panel">
+        <h2>2. Termin definieren</h2>
+        <p class="hint">Wann, wie lange und in welchen Räumen? Den Rest gibt es bei „Weitere Optionen“.</p>
+
+        <div class="section-block">
+          <h3><span class="step">1</span> Wann</h3>
+          <div class="field-row">
+            <div class="field"><label for="startDate">Von</label><input id="startDate" type="date" required></div>
+            <div class="field"><label for="endDate">Bis</label><input id="endDate" type="date" required></div>
+            <div class="field compact"><label for="intervalWeeks">Alle</label><div class="suffix"><input id="intervalWeeks" type="number" min="1" max="8" value="1"><span>Wochen</span></div></div>
+          </div>
+          <fieldset class="compact-fieldset">
+            <legend>Wochentage</legend>
+            <div id="weekdayChecks" class="chips"></div>
+            <p class="hint small">Mehrere Wochentage sind Alternativen: pro Intervall wird ein Termin empfohlen.</p>
+          </fieldset>
+        </div>
+
+        <div class="section-block">
+          <h3><span class="step">2</span> Zeit &amp; Dauer</h3>
+          <div class="field-row">
+            <div class="field compact"><label for="duration">Dauer</label><div class="suffix"><input id="duration" type="number" min="30" step="30" value="90"><span>Min.</span></div></div>
+            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" value="17:00"><span>–</span><input id="latestStart" type="time" value="20:00"></div></div>
+            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" value="18:00"></div>
+            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" value="22:00"></div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3><span class="step">3</span> Räume</h3>
+          <p class="hint small">Mehrere auswählbar. Nicht jeder Raum ist für jede Aktivität geeignet.</p>
+          <div id="facilityChecks" class="chips facility-chips"></div>
+        </div>
+
+        <details id="advancedOptions">
+          <summary>Weitere Optionen</summary>
+          <div class="section-block">
+            <h3>Feinjustierung</h3>
+            <div class="field-row">
+              <div class="field compact"><label for="occurrences">Anzahl Termine</label><input id="occurrences" type="number" min="1" max="104" placeholder="bis Enddatum"></div>
+              <div class="field compact"><label for="increment">Zeitraster</label><div class="suffix"><input id="increment" type="number" min="30" step="30" value="30"><span>Min.</span></div></div>
+              <div class="field compact"><label for="prep">Vorbereitung</label><div class="suffix"><input id="prep" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
+              <div class="field compact"><label for="cleanup">Abbau</label><div class="suffix"><input id="cleanup" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
+            </div>
+          </div>
+          <div class="section-block">
+            <h3>Harte Regeln</h3>
+            <p class="hint small">Eine harte Regel wird niemals aufgeweicht, um ein Ergebnis zu finden.</p>
+            <div class="chips">
+              <label class="check"><input type="checkbox" id="sameFacility"> Immer derselbe Raum</label>
+              <label class="check"><input type="checkbox" id="sameWeekday"> Immer derselbe Wochentag</label>
+              <label class="check"><input type="checkbox" id="sameStart"> Immer dieselbe Uhrzeit</label>
+              <label class="check"><input type="checkbox" id="requireFull" checked> 100 % Abdeckung</label>
+              <label class="check"><input type="checkbox" id="allowPartial"> „Teilweise belegt“ zulassen</label>
+            </div>
+            <p class="hint small">„Teilweise belegt“ gilt standardmäßig als belegt. Nur aktivieren, wenn teilweise belegte Zeiträume akzeptabel sind.</p>
+            <div class="field-row" style="margin-top:12px">
+              <div class="field compact"><label for="allowMissing">Max. fehlende Termine</label><input id="allowMissing" type="number" min="0" max="52" value="2"></div>
+              <div class="field grow"><label for="excludedDates">Auszuschließende Tage</label><input id="excludedDates" type="text" placeholder="2027-01-01, 2027-01-06"></div>
+            </div>
+          </div>
+        </details>
+
+        <div class="actions sticky-actions">
+          <button type="submit" class="primary">Suche starten</button>
+          <button type="button" id="resetForm" class="ghost">Zurücksetzen</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section id="tab-calendar" class="hidden">
+    <div class="panel">
+      <h2>Verfügbarkeits-Kalender</h2>
+      <p class="hint">Klicke auf einen Tag. Gleiche 30-Minuten-Status sind zu einem Balken zusammengefasst; darunter stehen die Zeiträume als Text. <strong>Ungeprüft</strong> bedeutet: Für dieses Fenster fehlen verlässliche Daten im Import – es wird nie als frei gewertet. Die <strong>Sammelansicht</strong> fasst alle Räume zusammen; die Raum-Zeilen zeigen die einzelnen Räume.</p>
+      <div class="calendar-controls">
+        <button type="button" id="calPrev" class="ghost" aria-label="Vorheriger Monat">‹</button>
+        <strong id="calMonthLabel">–</strong>
+        <button type="button" id="calNext" class="ghost" aria-label="Nächster Monat">›</button>
+        <label class="field compact" for="calFacility"><span>Raum</span><select id="calFacility"></select></label>
+        <button type="button" id="calToday" class="ghost">Heute</button>
+      </div>
+      <div class="calendar-legend">
+        <span><i class="swatch available"></i> bestätigt frei</span>
+        <span><i class="swatch occupied"></i> belegt</span>
+        <span><i class="swatch partial"></i> teilweise belegt</span>
+        <span><i class="swatch unknown"></i> ungeprüft</span>
+        <span><i class="swatch range"></i> Suchzeitraum</span>
+      </div>
+      <div id="calMonth" class="cal-month"><p class="empty">Keine Verfügbarkeiten geladen.</p></div>
+      <div id="calDetail" class="cal-detail"><p class="empty">Tag auswählen, um Zeitfenster zu prüfen.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-results" class="hidden">
+    <div class="panel">
+      <h2>Rangliste</h2>
+      <p class="hint">Grün = bestätigt frei, Rot = Konflikt, Grau = ungeprüft, Schraffur = ausgeschlossen.</p>
+      <div class="results-controls">
+        <label class="check"><input type="checkbox" id="filterFull"> Nur vollständige Vorschläge</label>
+        <label class="check"><input type="checkbox" id="filterNoHallChange"> Nur ohne Raumwechsel</label>
+        <label class="field" style="min-width:170px"><span>Max. Konflikte</span><input id="filterConflicts" type="number" min="0" value="99"></label>
+        <label class="field" style="min-width:190px"><span>Sortierung</span>
+          <select id="sortBy">
+            <option value="score">Eignung</option>
+            <option value="consistency">Konsistenz</option>
+            <option value="coverage">Abdeckung</option>
+            <option value="time">Wunschzeit</option>
+          </select>
+        </label>
+      </div>
+      <div id="resultsList"></div>
+      <h3 style="margin-top:22px">Vergleich (max. 3)</h3>
+      <div id="compareView" class="compare"><p class="empty">Keine Vorschläge zum Vergleich markiert.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-editor" class="hidden">
+    <div class="panel">
+      <h2>Terminplan bearbeiten</h2>
+      <p class="hint">Änderungen gelten nur für den ausgewählten Vorschlag. Die automatische ursprüngliche Reihenfolge bleibt im Vergleich sichtbar.</p>
+      <div id="editorContent"><p class="empty">Bitte zuerst einen Vorschlag auswählen.</p></div>
+      <div class="actions">
+        <button type="button" id="rerunButton" class="secondary">Erneut optimieren</button>
+        <button type="button" id="backToResults" class="ghost">Zurück zu den Ergebnissen</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-reservation" class="hidden">
+    <div class="panel">
+      <h2>Reservierungsübergabe</h2>
+      <div class="notice danger">
+        <strong>Es wird nie eine Reservierung abgesendet.</strong> Diese Anwendung stellt nur eine kopierbare Zusammenfassung bereit.
+        Es gibt keine Schaltfläche zum Absenden, und es werden keine weiterführenden Buchungsschritte aufgerufen.
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="bookingSummary">Zusammenfassung (zum Kopieren)</label>
+        <textarea id="bookingSummary" rows="14" readonly></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" id="copySummary" class="secondary">Zusammenfassung kopieren</button>
+
+      </div>
+      <p class="hint" id="bookingWarning" style="margin-top:12px"></p>
+    </div>
+  </section>
+</main>
+<footer>Verarbeitung im Browser · Keine Reservierungsanfragen werden gesendet · Verfügbarkeiten stammen aus availability.json oder dem gekennzeichneten Demo-Modus.</footer>
+<script>
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const VIENNA = 'Europe/Vienna';
+  const DAY_MS = 86400000;
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function formatDate(year, month, day) {
+    return `${Number(year)}-${pad2(month)}-${pad2(day)}`;
+  }
+
+  function parseGermanDate(text) {
+    const m = String(text).trim().match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+    if (!m) return null;
+    return formatDate(m[3], m[2], m[1]);
+  }
+
+  function parseIsoDate(text) {
+    const m = String(text).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? formatDate(m[1], m[2], m[3]) : null;
+  }
+
+  function dateParts(dateStr) {
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) throw new Error(`Invalid date: ${dateStr}`);
+    return { year: +m[1], month: +m[2], day: +m[3] };
+  }
+
+  function addDays(dateStr, n) {
+    const p = dateParts(dateStr);
+    const d = new Date(Date.UTC(p.year, p.month - 1, p.day + n));
+    return formatDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+
+  function diffDays(a, b) {
+    const pa = dateParts(a), pb = dateParts(b);
+    const ua = Date.UTC(pa.year, pa.month - 1, pa.day);
+    const ub = Date.UTC(pb.year, pb.month - 1, pb.day);
+    return Math.round((ub - ua) / DAY_MS);
+  }
+
+  function weekdayIndex(dateStr) {
+    const p = dateParts(dateStr);
+    return new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+  }
+
+  const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const WEEKDAY_SHORT_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+  function formatMinutes(minutes) {
+    const m = ((minutes % 1440) + 1440) % 1440;
+    return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+  }
+
+  function parseMinutes(text) {
+    const m = String(text).trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const h = +m[1], min = +m[2];
+    if (h > 23 || min > 59) return null;
+    return h * 60 + min;
+  }
+
+  function viennaOffsetMinutes(dateStr, minutes) {
+    const p = dateParts(dateStr);
+    const probe = new Date(Date.UTC(p.year, p.month - 1, p.day, 12, 0, 0));
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: VIENNA,
+      timeZoneName: 'shortOffset'
+    }).formatToParts(probe);
+    const tz = parts.find(x => x.type === 'timeZoneName');
+    if (!tz) return 60;
+    const m = tz.value.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
+    if (!m) return 60;
+    const sign = m[1] === '-' ? -1 : 1;
+    return sign * ((+m[2]) * 60 + (+m[3] || 0));
+  }
+
+  function formatOffset(offsetMinutes) {
+    const sign = offsetMinutes < 0 ? '-' : '+';
+    const abs = Math.abs(offsetMinutes);
+    return `${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+  }
+
+  function toIsoLocal(dateStr, minutes) {
+    const p = dateParts(dateStr);
+    const local = formatMinutes(minutes);
+    const offset = formatOffset(viennaOffsetMinutes(dateStr, minutes));
+    return `${dateStr}T${local}:00${offset}`;
+  }
+
+  function dayRange(start, end) {
+    const out = [];
+    const n = diffDays(start, end);
+    if (n < 0) return out;
+    for (let i = 0; i <= n; i++) out.push(addDays(start, i));
+    return out;
+  }
+
+  function monthRange(start, end) {
+    const a = dateParts(start);
+    const b = dateParts(end);
+    if (a.year > b.year || (a.year === b.year && a.month > b.month)) return [];
+    const out = [];
+    let year = a.year;
+    let month = a.month;
+    while (year < b.year || (year === b.year && month <= b.month)) {
+      out.push({ year: year, month: month - 1 });
+      month += 1;
+      if (month > 12) { month = 1; year += 1; }
+    }
+    return out;
+  }
+
+  return {
+    VIENNA, DAY_MS, pad2, formatDate, parseGermanDate, parseIsoDate,
+    dateParts, addDays, diffDays, weekdayIndex, WEEKDAY_NAMES,
+    WEEKDAY_SHORT_DE, formatMinutes, parseMinutes, viennaOffsetMinutes,
+    formatOffset, toIsoLocal, dayRange, monthRange
+  };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const FACILITIES = [
+    { id: '15', name: 'Raum 15', short: '15' },
+    { id: '16', name: 'Raum 16', short: '16' },
+    { id: '17', name: 'Raum 17', short: '17' },
+    { id: '18', name: 'Raum 18', short: '18' },
+    { id: '19', name: 'Raum 19', short: '19' },
+    { id: '20', name: 'Raum 20', short: '20' },
+    { id: '22', name: 'Raum 22', short: '22' }
+  ];
+
+  const FACILITY_BY_ID = Object.freeze(
+    Object.fromEntries(FACILITIES.map(f => [f.id, f]))
+  );
+
+  function facilityName(id) {
+    const f = FACILITY_BY_ID[String(id)];
+    return f ? f.name : String(id);
+  }
+
+  function setFacilityLabels(labels) {
+    if (!labels || typeof labels !== 'object') return;
+    for (const facility of FACILITIES) {
+      const raw = labels[facility.id];
+      const label = typeof raw === 'string' ? raw : (raw && raw.name);
+      if (!label) continue;
+      facility.name = String(label);
+      facility.short = (raw && raw.short) ? String(raw.short) : String(label);
+    }
+  }
+
+  return { FACILITIES, FACILITY_BY_ID, facilityName, setFacilityLabels };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const dt = (typeof require === 'function')
+    ? require('./datetime.js')
+    : (root.RAUMFINDER || {});
+  const fac = (typeof require === 'function')
+    ? require('./facilities.js')
+    : (root.RAUMFINDER || {});
+
+  const SLOT_MINUTES = 30;
+  const FIRST_SLOT_MINUTES = 7 * 60;
+  const SLOTS_PER_DAY = 33;
+
+  const STATUS_BY_CLASS = Object.freeze({
+    status_Free: 'available',
+    status_PreReservedPreparation: 'partially_occupied',
+    status_PreReservedMainEvent: 'partially_occupied',
+    status_OccupiedPreparation: 'occupied',
+    status_OccupiedMainEvent: 'occupied'
+  });
+
+  function decodeEntities(text) {
+    const names = {
+      amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+      uuml: 'ü', ouml: 'ö', auml: 'ä', Uuml: 'Ü', Ouml: 'Ö', Auml: 'Ä',
+      szlig: 'ß'
+    };
+    return String(text)
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+      .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+      .replace(/&([a-zA-Z]+);/g, (s, name) => (name in names ? names[name] : s));
+  }
+
+  function attr(tag, name) {
+    const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, 'i'));
+    return m ? decodeEntities(m[1]) : null;
+  }
+
+  function selectedOption(html, selectId) {
+    const re = new RegExp(
+      `<select\\b[^>]*id=["']${selectId}["'][^>]*>([\\s\\S]*?)<\\/select>`,
+      'i'
+    );
+    const sel = html.match(re);
+    if (!sel) return null;
+    const opt = sel[1].match(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi) || [];
+    for (const o of opt) {
+      if (/\bselected\s*=\s*["']?selected["']?/i.test(o)) {
+        return {
+          value: attr(o, 'value'),
+          text: decodeEntities(o.replace(/^<option\b[^>]*>/i, '').replace(/<\/option>$/i, '').trim())
+        };
+      }
+    }
+    return null;
+  }
+
+  function spanText(html, spanId) {
+    const m = html.match(new RegExp(
+      `<span\\b[^>]*id=["']${spanId}["'][^>]*>([\\s\\S]*?)<\\/span>`,
+      'i'
+    ));
+    return m ? decodeEntities(m[1].replace(/<[^>]+>/g, '').trim()) : null;
+  }
+
+  function parseRoomSelection(html) {
+    const table = html.match(/<table\b[^>]*id=["'][^"']*RoomSelectionList["'][^>]*>([\s\S]*?)<\/table>/i);
+    if (!table) return [];
+    const inputs = table[1].match(/<input\b[^>]*\/>/gi) || [];
+    const rooms = [];
+    for (const tag of inputs) {
+      const id = attr(tag, 'id');
+      const value = attr(tag, 'value');
+      if (!id || !value) continue;
+      const labelRe = new RegExp(`<label\\b[^>]*for=["']${id}["'][^>]*>([\\s\\S]*?)<\\/label>`, 'i');
+      const label = html.match(labelRe);
+      rooms.push({
+        id: value,
+        name: label ? decodeEntities(label[1].replace(/<[^>]+>/g, '').trim()) : fac.facilityName(value),
+        checked: /\bchecked\s*=\s*["']?checked["']?/i.test(tag)
+      });
+    }
+    return rooms;
+  }
+
+  function displayStatus(value) {
+    if (value === 'partially_occupied' || value === 'partial') return 'partial';
+    if (value === 'available' || value === 'occupied') return value;
+    return 'unknown';
+  }
+
+  function statusFromGerman(text) {
+    const s = decodeEntities(text || '').toLowerCase();
+    if (!s || s === 'frei') return 'available';
+    if (s.includes('teilweise') || s.includes('reserv')) return 'partially_occupied';
+    if (s.includes('belegt')) return 'occupied';
+    return 'unknown';
+  }
+
+  function parseTitleEntries(title) {
+    const parts = String(title || '').split(';');
+    const entries = [];
+    for (const raw of parts) {
+      const m = raw.trim().match(/^(.+?)\s*\((.*)\)\s*$/);
+      if (!m) continue;
+      entries.push({ roomName: m[1].trim(), status: statusFromGerman(m[2]) });
+    }
+    return entries;
+  }
+
+  function overallStatusFromClass(className) {
+    return STATUS_BY_CLASS[className] || 'unknown';
+  }
+
+  function statusForRoom(cellClass, title, roomName) {
+    const entries = parseTitleEntries(title);
+    if (entries.length) {
+      const hit = entries.find(e => e.roomName.toLowerCase() === roomName.toLowerCase());
+      // The original tooltip can collapse equal statuses into one representative
+      // room, so an unlisted room is not confirmed free.
+      return hit ? hit.status : 'unknown';
+    }
+    const overall = overallStatusFromClass(cellClass);
+    if (overall === 'available') return 'available';
+    // No room-level detail: never assume free.
+    return 'unknown';
+  }
+
+  function parseReservationHtml(html, sourceName, retrievedAt) {
+    const source = sourceName || 'imported.html';
+    const fetched = retrievedAt || new Date().toISOString();
+    const rooms = parseRoomSelection(html);
+    const checked = rooms.filter(r => r.checked);
+    const yearOpt = selectedOption(html, 'ContentPlaceholder_ReservationRequestEditor_ddlYearSelection');
+    const monthOpt = selectedOption(html, 'ContentPlaceholder_ReservationRequestEditor_ddlMonthSelection');
+    const year = yearOpt && /^\d{4}$/.test(yearOpt.value || '') ? +yearOpt.value : null;
+    const month = monthOpt && monthOpt.value !== null && monthOpt.value !== ''
+      ? (+monthOpt.value + 1)
+      : null;
+    const fromDate = dt.parseGermanDate(spanText(html, 'ContentPlaceholder_ReservationRequestEditor_lblFromDate') || '');
+    const toDate = dt.parseGermanDate(spanText(html, 'ContentPlaceholder_ReservationRequestEditor_lblToDate') || '');
+    const warnings = [];
+    if (!checked.length) warnings.push('No checked rooms found; no availability was parsed.');
+    if (year === null || month === null) warnings.push('Selected year/month could not be read.');
+    if (!fromDate || !toDate) warnings.push('Displayed date range could not be read.');
+
+    const slots = [];
+    const rows = html.split(/<tr\b/i);
+    for (const row of rows) {
+      const dateCell = row.match(
+        /<td\b[^>]*id=["']date_(\d{4})_(\d{1,2})_(\d{1,2})["'][^>]*>/i
+      );
+      if (!dateCell) continue;
+      const date = dt.formatDate(dateCell[1], dateCell[2], dateCell[3]);
+      const cells = [];
+      const tdRe = /<td\b[^>]*?\/>|<td\b[^>]*>[\s\S]*?<\/td>/gi;
+      let td;
+      while ((td = tdRe.exec(row)) !== null) {
+        const tag = td[0].match(/^<td\b[^>]*>/i);
+        if (!tag) continue;
+        const cls = attr(tag[0], 'class') || '';
+        if (!cls.split(/\s+/).some(c => c.indexOf('status_') === 0)) continue;
+        cells.push({
+          className: cls.split(/\s+/).find(c => c.indexOf('status_') === 0),
+          title: attr(tag[0], 'title') || ''
+        });
+      }
+      if (cells.length !== SLOTS_PER_DAY) {
+        warnings.push(`${date}: expected ${SLOTS_PER_DAY} status cells, found ${cells.length}.`);
+      }
+      cells.slice(0, SLOTS_PER_DAY).forEach((cell, index) => {
+        const startMinutes = FIRST_SLOT_MINUTES + index * SLOT_MINUTES;
+        const endMinutes = startMinutes + SLOT_MINUTES;
+        for (const room of checked) {
+          slots.push({
+            facilityId: room.id,
+            facilityName: room.name,
+            date,
+            slotIndex: index,
+            start: dt.toIsoLocal(date, startMinutes),
+            end: dt.toIsoLocal(date, endMinutes),
+            startMinutes,
+            endMinutes,
+            status: statusForRoom(cell.className, cell.title, room.name),
+            rawStatus: cell.className,
+            rawTitle: cell.title,
+            source,
+            retrievedAt: fetched
+          });
+        }
+      });
+    }
+
+    return {
+      source,
+      retrievedAt: fetched,
+      year,
+      month,
+      fromDate,
+      toDate,
+      rooms,
+      selectedRooms: checked.map(r => r.id),
+      slots,
+      warnings
+    };
+  }
+
+  function mergeImports(imports) {
+    const byKey = new Map();
+    const sources = [];
+    for (const imp of imports) {
+      sources.push({ source: imp.source, retrievedAt: imp.retrievedAt, warnings: imp.warnings || [] });
+      for (const slot of imp.slots || []) {
+        const key = `${slot.facilityId}|${slot.date}|${slot.slotIndex}`;
+        const prev = byKey.get(key);
+        if (!prev || String(slot.retrievedAt) >= String(prev.retrievedAt)) byKey.set(key, slot);
+      }
+    }
+    const slots = [...byKey.values()].sort((a, b) => {
+      if (a.facilityId !== b.facilityId) return a.facilityId.localeCompare(b.facilityId);
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.slotIndex - b.slotIndex;
+    });
+    return {
+      slots,
+      sources,
+      facilities: [...new Set(slots.map(s => s.facilityId))].sort(),
+      dates: [...new Set(slots.map(s => s.date))].sort(),
+      retrievedAt: sources.reduce((max, s) => (s.retrievedAt > max ? s.retrievedAt : max), '')
+    };
+  }
+
+  function buildAvailabilityIndex(slots, facilityIds, dates) {
+    const index = {};
+    const facilities = facilityIds || [...new Set(slots.map(s => s.facilityId))];
+    const wantedDates = dates || [...new Set(slots.map(s => s.date))];
+    for (const fid of facilities) {
+      index[fid] = {};
+      for (const date of wantedDates) {
+        index[fid][date] = new Array(SLOTS_PER_DAY).fill('unknown');
+      }
+    }
+    for (const slot of slots) {
+      if (!index[slot.facilityId] || !index[slot.facilityId][slot.date]) continue;
+      if (slot.slotIndex < 0 || slot.slotIndex >= SLOTS_PER_DAY) continue;
+      index[slot.facilityId][slot.date][slot.slotIndex] = slot.status;
+    }
+    return index;
+  }
+
+  function evaluateInterval(index, facilityId, date, startMinutes, durationMinutes, prepMinutes, cleanupMinutes, allowPartial) {
+    const prep = Math.max(0, prepMinutes || 0);
+    const cleanup = Math.max(0, cleanupMinutes || 0);
+    const requiredStart = startMinutes - prep;
+    const requiredEnd = startMinutes + durationMinutes + cleanup;
+    const first = Math.floor((requiredStart - FIRST_SLOT_MINUTES) / SLOT_MINUTES);
+    const last = Math.ceil((requiredEnd - FIRST_SLOT_MINUTES) / SLOT_MINUTES) - 1;
+    const row = index && index[facilityId] && index[facilityId][date];
+    const statuses = [];
+    let unknown = false;
+    let conflict = false;
+    let partial = false;
+    for (let i = first; i <= last; i++) {
+      let status = 'unknown';
+      if (i >= 0 && i < SLOTS_PER_DAY && row) status = row[i] || 'unknown';
+      statuses.push({ index: i, status });
+      if (status === 'unknown') unknown = true;
+      else if (status === 'partially_occupied') {
+        if (allowPartial) partial = true;
+        else conflict = true;
+      } else if (status !== 'available') conflict = true;
+    }
+    let state = 'available';
+    if (unknown) state = 'unknown';
+    else if (conflict) state = 'conflict';
+    return {
+      state,
+      firstIndex: first,
+      lastIndex: last,
+      statuses,
+      partial,
+      requiredStart: dt.formatMinutes(requiredStart),
+      requiredEnd: dt.formatMinutes(requiredEnd)
+    };
+  }
+
+  const NORMALIZED_STATUSES = new Set(['available', 'partially_occupied', 'occupied', 'unknown']);
+
+  function normalizeJsonSlot(raw, fallback) {
+    if (!raw || typeof raw !== 'object') return null;
+    const facilityId = String(raw.facilityId == null ? '' : raw.facilityId);
+    const date = String(raw.date == null ? '' : raw.date);
+    const slotIndex = Number(raw.slotIndex);
+    if (!facilityId || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= SLOTS_PER_DAY) {
+      return null;
+    }
+    const originalStatus = String(raw.status || '').toLowerCase();
+    let status = originalStatus;
+    if (!NORMALIZED_STATUSES.has(status)) status = 'unknown';
+    const startMinutes = FIRST_SLOT_MINUTES + slotIndex * SLOT_MINUTES;
+    const endMinutes = startMinutes + SLOT_MINUTES;
+    return {
+      facilityId,
+      facilityName: fac.facilityName(facilityId),
+      date,
+      slotIndex,
+      start: raw.start || dt.toIsoLocal(date, startMinutes),
+      end: raw.end || dt.toIsoLocal(date, endMinutes),
+      startMinutes,
+      endMinutes,
+      status,
+      rawStatus: raw.rawStatus || originalStatus || status,
+      rawTitle: raw.rawTitle || '',
+      source: raw.source || fallback.source,
+      retrievedAt: raw.retrievedAt || fallback.retrievedAt
+    };
+  }
+
+  function parseAvailabilityJson(input) {
+    let data = input;
+    if (typeof input === 'string') {
+      try {
+        data = JSON.parse(input);
+      } catch (err) {
+        throw new Error('JSON konnte nicht gelesen werden: ' + err.message);
+      }
+    }
+    let entries;
+    if (Array.isArray(data)) entries = data;
+    else if (data && Array.isArray(data.imports)) entries = data.imports;
+    else if (data && Array.isArray(data.slots)) entries = [data];
+    else throw new Error('JSON enthält keine imports- oder slots-Liste.');
+
+    const imports = [];
+    const warnings = [];
+    if (data && !Array.isArray(data) && Array.isArray(data.warnings)) {
+      warnings.push(...data.warnings.map(w => String(w)));
+    }
+
+    entries.forEach((entry, idx) => {
+      const fallback = {
+        source: (entry && entry.source) || `Kalenderimport #${idx + 1}`,
+        retrievedAt: (entry && entry.retrievedAt) || (data && data.generatedAt) || new Date().toISOString()
+      };
+      if (!entry || !Array.isArray(entry.slots)) {
+        warnings.push(`${fallback.source}: keine slots-Liste.`);
+        return;
+      }
+      const slots = [];
+      const localWarnings = [];
+      for (const raw of entry.slots) {
+        const slot = normalizeJsonSlot(raw, fallback);
+        if (slot) slots.push(slot);
+        else localWarnings.push(`${fallback.source}: Slot mit ungültigen Feldern wurde verworfen.`);
+      }
+      for (const w of entry.warnings || []) localWarnings.push(String(w));
+      imports.push({
+        source: fallback.source,
+        retrievedAt: fallback.retrievedAt,
+        year: entry.year == null ? null : entry.year,
+        month: entry.month == null ? null : entry.month,
+        fromDate: entry.fromDate || null,
+        toDate: entry.toDate || null,
+        rooms: Array.isArray(entry.rooms) ? entry.rooms : [],
+        selectedRooms: Array.isArray(entry.selectedRooms)
+          ? entry.selectedRooms.map(String)
+          : [...new Set(slots.map(s => s.facilityId))].sort(),
+        slots,
+        warnings: localWarnings
+      });
+      warnings.push(...localWarnings);
+    });
+
+    return { imports, warnings };
+  }
+
+  return {
+    SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
+    parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
+    evaluateInterval, statusFromGerman, parseTitleEntries, displayStatus
+  };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const IMPORT_PREFIX = 'rf.import.';
+  const PREFS_KEY = 'rf.preferences.v1';
+
+  function memoryStorage() {
+    const data = new Map();
+    return {
+      getItem: k => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => data.set(k, String(v)),
+      removeItem: k => data.delete(k),
+      keys: () => [...data.keys()]
+    };
+  }
+
+  function browserStorage() {
+    try {
+      const s = window.localStorage;
+      const probe = 'rf.probe';
+      s.setItem(probe, '1');
+      s.removeItem(probe);
+      return s;
+    } catch (e) {
+      return memoryStorage();
+    }
+  }
+
+  function createCache(storage) {
+    const store = storage || browserStorage();
+
+    function keys() {
+      if (typeof store.keys === 'function') return store.keys();
+      const out = [];
+      for (let i = 0; i < store.length; i++) out.push(store.key(i));
+      return out;
+    }
+
+    function saveImport(imp) {
+      const stamp = Date.parse(imp.retrievedAt) || Date.now();
+      const suffix = Math.random().toString(36).slice(2, 8);
+      const key = `${IMPORT_PREFIX}${stamp}.${suffix}`;
+      store.setItem(key, JSON.stringify(imp));
+      return key;
+    }
+
+    function loadImports() {
+      const out = [];
+      for (const key of keys()) {
+        if (key.indexOf(IMPORT_PREFIX) !== 0) continue;
+        try {
+          const value = JSON.parse(store.getItem(key));
+          if (value && Array.isArray(value.slots)) out.push(value);
+        } catch (e) {
+          // Corrupt cache entries are ignored; the source HTML can be reimported.
+        }
+      }
+      return out;
+    }
+
+    function prune(maxImports) {
+      const limit = Math.max(1, maxImports || 24);
+      const entries = keys().filter(k => k.indexOf(IMPORT_PREFIX) === 0);
+      if (entries.length <= limit) return 0;
+      const sorted = entries.map(k => {
+        let time = 0;
+        try { time = Date.parse(JSON.parse(store.getItem(k)).retrievedAt) || 0; } catch (e) { /* ignore */ }
+        return { key: k, time };
+      }).sort((a, b) => b.time - a.time);
+      let removed = 0;
+      for (const e of sorted.slice(limit)) {
+        store.removeItem(e.key);
+        removed++;
+      }
+      return removed;
+    }
+
+    function clearImports() {
+      let removed = 0;
+      for (const key of keys()) {
+        if (key.indexOf(IMPORT_PREFIX) === 0) {
+          store.removeItem(key);
+          removed++;
+        }
+      }
+      return removed;
+    }
+
+    function savePreferences(prefs) {
+      store.setItem(PREFS_KEY, JSON.stringify(prefs));
+    }
+
+    function loadPreferences() {
+      try {
+        return JSON.parse(store.getItem(PREFS_KEY)) || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    return {
+      storage: store,
+      saveImport,
+      loadImports,
+      prune,
+      clearImports,
+      savePreferences,
+      loadPreferences
+    };
+  }
+
+  return { createCache, memoryStorage, browserStorage, IMPORT_PREFIX, PREFS_KEY };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const dt = (typeof require === 'function')
+    ? require('./datetime.js')
+    : (root.RAUMFINDER || {});
+
+  function startOfWeek(dateStr) {
+    return dt.addDays(dateStr, -dt.weekdayIndex(dateStr));
+  }
+
+  function generateIntervals(config) {
+    const start = dt.parseIsoDate(config.startDate);
+    const end = config.endDate ? dt.parseIsoDate(config.endDate) : null;
+    const occurrences = config.occurrences ? Math.max(0, +config.occurrences) : null;
+    const interval = Math.max(1, +(config.intervalWeeks || 1));
+    const weekdays = (config.weekdays && config.weekdays.length)
+      ? config.weekdays.map(Number)
+      : [dt.weekdayIndex(start)];
+    const excluded = new Set(config.excludedDates || []);
+    if (!start) return [];
+
+    const anchor = startOfWeek(start);
+    const weeks = new Map();
+    let cursor = start;
+    const limit = end || dt.addDays(start, 365 * 5);
+    let guard = 0;
+    while (dt.diffDays(cursor, limit) >= 0 && guard++ < 2000) {
+      const idx = dt.weekdayIndex(cursor);
+      const weekNo = Math.floor(dt.diffDays(anchor, startOfWeek(cursor)) / 7);
+      if (weekdays.includes(idx) && weekNo % interval === 0 && !excluded.has(cursor)) {
+        if (!weeks.has(weekNo)) weeks.set(weekNo, []);
+        weeks.get(weekNo).push(cursor);
+      }
+      cursor = dt.addDays(cursor, 1);
+    }
+    let out = [...weeks.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([week, dates]) => ({ week, dates }));
+    if (occurrences !== null) out = out.slice(0, occurrences);
+    return out.map((item, index) => Object.assign({ index }, item));
+  }
+
+  function generateDates(config) {
+    return generateIntervals(config).reduce((all, item) => all.concat(item.dates), []);
+  }
+
+  function weekdayLabel(dateStr) {
+    return dt.WEEKDAY_SHORT_DE[dt.weekdayIndex(dateStr)];
+  }
+
+  return { startOfWeek, generateDates, generateIntervals, weekdayLabel };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const dt = (typeof require === 'function')
+    ? require('./datetime.js')
+    : (root.RAUMFINDER || {});
+  const rec = (typeof require === 'function')
+    ? require('./recurrence.js')
+    : (root.RAUMFINDER || {});
+  const av = (typeof require === 'function')
+    ? require('./availability.js')
+    : (root.RAUMFINDER || {});
+  const fac = (typeof require === 'function')
+    ? require('./facilities.js')
+    : (root.RAUMFINDER || {});
+
+  const DEFAULT_WEIGHTS = Object.freeze({
+    coverage: 10,
+    missing: 8,
+    facilityChanges: 6,
+    weekdayChanges: 5,
+    startChanges: 4,
+    startDeviation: 0.15,
+    facilityPreference: 0.5,
+    consistency: 2
+  });
+
+  function startSteps(config) {
+    const earliest = Math.max(dt.parseMinutes(config.earliestStart) || 420, av.FIRST_SLOT_MINUTES);
+    const latestConstraint = dt.parseMinutes(config.latestFinish) || 1380;
+    const latestStart = Math.min(dt.parseMinutes(config.latestStart) || latestConstraint, latestConstraint - config.durationMinutes);
+    const step = Math.max(av.SLOT_MINUTES, config.incrementMinutes || av.SLOT_MINUTES);
+    const out = [];
+    for (let m = earliest; m <= latestStart; m += step) out.push(m);
+    return out;
+  }
+
+  function buildOptions(index, dates, config) {
+    const facilities = config.facilityIds && config.facilityIds.length
+      ? config.facilityIds
+      : config.preferredFacilityIds || [];
+    const starts = startSteps(config);
+    const byDate = new Map();
+    const allByDate = new Map();
+    for (const date of dates) {
+      const available = [];
+      const problems = [];
+      for (const fid of facilities) {
+        for (const start of starts) {
+          const evalResult = av.evaluateInterval(
+            index, fid, date, start,
+            config.durationMinutes, config.prepMinutes, config.cleanupMinutes,
+            !!config.allowPartial
+          );
+          const option = {
+            date,
+            weekday: dt.weekdayIndex(date),
+            facilityId: fid,
+            facilityName: fac.facilityName(fid),
+            startMinutes: start,
+            startTime: dt.formatMinutes(start),
+            endTime: dt.formatMinutes(start + config.durationMinutes),
+            evaluation: evalResult,
+            state: evalResult.state
+          };
+          if (evalResult.state === 'available') available.push(option);
+          else problems.push(option);
+        }
+      }
+      available.sort((a, b) => {
+        const pa = Math.abs(a.startMinutes - (dt.parseMinutes(config.preferredStart) || a.startMinutes));
+        const pb = Math.abs(b.startMinutes - (dt.parseMinutes(config.preferredStart) || b.startMinutes));
+        return pa - pb || a.facilityId.localeCompare(b.facilityId);
+      });
+      byDate.set(date, available);
+      allByDate.set(date, { available, problems });
+    }
+    return { byDate, allByDate, facilities, starts };
+  }
+
+  function emptyMetrics() {
+    return {
+      confirmed: 0, missing: 0, conflicts: 0, unknown: 0,
+      facilityChanges: 0, weekdayChanges: 0, startChanges: 0,
+      startDeviation: 0, facilityPreference: 0, distinctCombos: 0
+    };
+  }
+
+  function facilityPenalty(fid, config) {
+    const preferred = config.preferredFacilityIds || [];
+    const i = preferred.indexOf(String(fid));
+    return i < 0 ? 100 + preferred.length : i;
+  }
+
+  function compareMetrics(a, b, config) {
+    if (a.confirmed !== b.confirmed) return b.confirmed - a.confirmed;
+    if (a.missing !== b.missing) return a.missing - b.missing;
+    if (a.facilityChanges !== b.facilityChanges) return a.facilityChanges - b.facilityChanges;
+    if (a.weekdayChanges !== b.weekdayChanges) return a.weekdayChanges - b.weekdayChanges;
+    if (a.startChanges !== b.startChanges) return a.startChanges - b.startChanges;
+    if (a.startDeviation !== b.startDeviation) return a.startDeviation - b.startDeviation;
+    if (a.facilityPreference !== b.facilityPreference) return a.facilityPreference - b.facilityPreference;
+    if (a.distinctCombos !== b.distinctCombos) return a.distinctCombos - b.distinctCombos;
+    return 0;
+  }
+
+  function scoreFor(metrics, config) {
+    const w = Object.assign({}, DEFAULT_WEIGHTS, config.weights || {});
+    const total = Math.max(1, metrics.confirmed + metrics.missing);
+    let score = 100;
+    score -= (metrics.missing / total) * w.missing * 5;
+    score -= (metrics.facilityChanges / total) * w.facilityChanges * 3;
+    score -= (metrics.weekdayChanges / total) * w.weekdayChanges * 3;
+    score -= (metrics.startChanges / total) * w.startChanges * 2;
+    score -= (metrics.startDeviation / total / 60) * w.startDeviation * 10;
+    score -= (metrics.facilityPreference / total) * w.facilityPreference;
+    score -= (Math.max(0, metrics.distinctCombos - 1) / total) * w.consistency * 5;
+    return Math.max(0, Math.round(score * 10) / 10);
+  }
+
+  function applyOption(path, option, date, config) {
+    const m = Object.assign({}, path.metrics);
+    const appointments = path.appointments.slice();
+    const skipped = path.skipped.slice();
+    if (option.skip) {
+      m.missing++;
+      if (option.reason === 'unknown') m.unknown++;
+      else m.conflicts++;
+      skipped.push({ date, reason: option.reason, intervalIndex: option.intervalIndex });
+    } else {
+      m.confirmed++;
+      if (path.lastFacility && path.lastFacility !== option.facilityId) m.facilityChanges++;
+      if (path.lastWeekday !== null && path.lastWeekday !== option.weekday) m.weekdayChanges++;
+      if (path.lastStart !== null && path.lastStart !== option.startMinutes) m.startChanges++;
+      m.startDeviation += Math.abs(option.startMinutes - (dt.parseMinutes(config.preferredStart) || option.startMinutes));
+      m.facilityPreference += facilityPenalty(option.facilityId, config);
+      appointments.push(option);
+    }
+    const combos = new Set(appointments.map(a => `${a.facilityId}@${a.startMinutes}`));
+    m.distinctCombos = combos.size;
+    return {
+      metrics: m,
+      appointments,
+      skipped,
+      lastFacility: option.skip ? path.lastFacility : option.facilityId,
+      lastWeekday: option.skip ? path.lastWeekday : option.weekday,
+      lastStart: option.skip ? path.lastStart : option.startMinutes
+    };
+  }
+
+  function violations(path, option, config) {
+    if (option.skip) return false;
+    if (config.sameFacility && path.lastFacility && path.lastFacility !== option.facilityId) return true;
+    if (config.sameWeekday && path.lastWeekday !== null && path.lastWeekday !== option.weekday) return true;
+    if (config.sameStart && path.lastStart !== null && path.lastStart !== option.startMinutes) return true;
+    return false;
+  }
+
+  function skipOptionForInterval(interval, options, config) {
+    const allowMissing = config.requireFullCoverage ? 0 : Math.max(0, +(config.allowMissing || 0));
+    if (allowMissing <= 0 || !interval.dates.length) return [];
+    let hasConflict = false;
+    for (const date of interval.dates) {
+      const all = options.allByDate.get(date);
+      if (all && all.problems.some(p => p.state === 'conflict')) hasConflict = true;
+    }
+    return [{
+      skip: true,
+      reason: hasConflict ? 'conflict' : 'unknown',
+      date: interval.dates[0],
+      intervalDates: interval.dates.slice(),
+      intervalIndex: interval.index
+    }];
+  }
+
+  function optimizeSingle(config, index) {
+    const intervals = rec.generateIntervals(config);
+    const dates = intervals.reduce((all, item) => all.concat(item.dates), []);
+    if (!intervals.length) {
+      return { dates: [], intervals: [], schedules: [], options: { byDate: new Map(), allByDate: new Map() } };
+    }
+    const options = buildOptions(index, dates, config);
+    let paths = [{
+      metrics: emptyMetrics(), appointments: [], skipped: [],
+      lastFacility: null, lastWeekday: null, lastStart: null
+    }];
+
+    for (const interval of intervals) {
+      const choices = [];
+      for (const date of interval.dates) {
+        for (const option of options.byDate.get(date) || []) {
+          choices.push(Object.assign({}, option, { intervalIndex: interval.index }));
+        }
+      }
+      choices.push(...skipOptionForInterval(interval, options, config));
+      if (!choices.length) {
+        paths = [];
+        break;
+      }
+      const nextMap = new Map();
+      for (const path of paths) {
+        for (const option of choices) {
+          if (option.skip && path.skipped.length >= (config.allowMissing || 0)) continue;
+          if (violations(path, option, config)) continue;
+          const next = applyOption(path, option, option.date, config);
+          const key = `${next.lastFacility}|${next.lastWeekday}|${next.lastStart}|${next.skipped.length}`;
+          const existing = nextMap.get(key);
+          if (!existing || compareMetrics(next.metrics, existing.metrics, config) < 0) {
+            nextMap.set(key, next);
+          }
+        }
+      }
+      paths = [...nextMap.values()];
+      if (paths.length > 400) {
+        paths.sort((a, b) => compareMetrics(a.metrics, b.metrics, config));
+        paths = paths.slice(0, 400);
+      }
+    }
+
+    const limit = Math.max(1, +(config.resultLimit || 12));
+    const sorted = paths.sort((a, b) => compareMetrics(a.metrics, b.metrics, config));
+    const schedules = sorted.slice(0, limit).map((p, i) => {
+      const metrics = Object.assign({}, p.metrics);
+      metrics.score = scoreFor(metrics, config);
+      return {
+        id: `candidate-${i + 1}`,
+        appointments: p.appointments,
+        skipped: p.skipped,
+        metrics,
+        explanation: explanationFor(p, config)
+      };
+    });
+    return { dates, intervals, schedules, options };
+  }
+
+  function optimize(config, index) {
+    const intervals = rec.generateIntervals(config);
+    const allDates = intervals.reduce((all, item) => all.concat(item.dates), []);
+    if (!config.sameWeekday || !config.weekdays || config.weekdays.length <= 1) {
+      return optimizeSingle(config, index);
+    }
+    const merged = [];
+    for (const weekday of config.weekdays) {
+      const scoped = Object.assign({}, config, { weekdays: [weekday] });
+      merged.push(...optimizeSingle(scoped, index).schedules);
+    }
+    merged.sort((a, b) => compareMetrics(a.metrics, b.metrics, config));
+    const limit = Math.max(1, +(config.resultLimit || 12));
+    return {
+      dates: allDates,
+      intervals,
+      schedules: merged.slice(0, limit),
+      options: buildOptions(index, allDates, config)
+    };
+  }
+
+  function explanationFor(path, config) {
+    const m = path.metrics;
+    const lines = [`${m.confirmed} of ${m.confirmed + m.missing} appointments confirmed available.`];
+    if (m.facilityChanges === 0) lines.push('Same hall for every appointment.');
+    else lines.push(`${m.facilityChanges} hall change${m.facilityChanges === 1 ? '' : 's'}.`);
+    if (m.weekdayChanges === 0) lines.push('Same weekday throughout.');
+    if (m.startChanges === 0) lines.push('Identical start time throughout.');
+    else lines.push(`${m.startChanges} start-time change${m.startChanges === 1 ? '' : 's'}.`);
+    if (m.unknown) lines.push(`${m.unknown} occurrence${m.unknown === 1 ? '' : 's'} have unverified availability.`);
+    return lines;
+  }
+
+  function analyzeSchedule(schedule, options, config) {
+    const allDates = options.allByDate;
+    return schedule.skipped.map(skip => {
+      const all = allDates.get(skip.date) || { available: [], problems: [] };
+      const preferred = dt.parseMinutes(config.preferredStart) || 1080;
+      const sameFacility = all.available.filter(o => o.facilityId === schedule.appointments[0]?.facilityId);
+      const sameStart = all.available.filter(o => o.startMinutes === preferred);
+      const suggestions = [];
+      if (sameFacility.length) suggestions.push({
+        type: 'time-shift',
+        text: `Shift to ${sameFacility[0].startTime} in ${sameFacility[0].facilityName}`
+      });
+      if (sameStart.length) suggestions.push({
+        type: 'facility-change',
+        text: `Use ${sameStart[0].facilityName} at ${sameStart[0].startTime}`
+      });
+      const otherWeekdays = [];
+      for (const [date, data] of allDates) {
+        if (dt.weekdayIndex(date) === dt.weekdayIndex(skip.date)) continue;
+        if (data.available.length) otherWeekdays.push({ date, option: data.available[0] });
+      }
+      if (otherWeekdays.length) {
+        suggestions.push({
+          type: 'weekday-change',
+          text: `Another weekday works, e.g. ${rec.weekdayLabel(otherWeekdays[0].date)} ${otherWeekdays[0].date}`
+        });
+      }
+      return {
+        date: skip.date,
+        reason: skip.reason,
+        alternatives: all.available.slice(0, 8),
+        conflicts: all.problems.slice(0, 8),
+        suggestions
+      };
+    });
+  }
+
+  return {
+    DEFAULT_WEIGHTS, startSteps, buildOptions, optimize,
+    compareMetrics, scoreFor, analyzeSchedule
+  };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const dt = (typeof require === 'function') ? require('./datetime.js') : (root.RAUMFINDER || {});
+  const av = (typeof require === 'function') ? require('./availability.js') : (root.RAUMFINDER || {});
+  const rec = (typeof require === 'function') ? require('./recurrence.js') : (root.RAUMFINDER || {});
+  const fac = (typeof require === 'function') ? require('./facilities.js') : (root.RAUMFINDER || {});
+
+  const DEMO_SOURCE = 'DEMO – synthetische Daten (keine echten Verfügbarkeiten)';
+
+  function hash(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0);
+  }
+
+  function buildDemo(config) {
+    const dates = rec.generateDates(config);
+    const facilities = config.facilityIds && config.facilityIds.length
+      ? config.facilityIds.slice()
+      : fac.FACILITIES.map(f => f.id);
+    const preferred = dt.parseMinutes(config.preferredStart) || 1080;
+    const preferredIndex = Math.round((preferred - av.FIRST_SLOT_MINUTES) / av.SLOT_MINUTES);
+    const retrievedAt = new Date().toISOString();
+    const slots = [];
+
+    for (const date of dates) {
+      for (const fid of facilities) {
+        const fIndex = facilities.indexOf(fid);
+        for (let i = 0; i < av.SLOTS_PER_DAY; i++) {
+          const h = hash(`${fid}|${date}|${i}`);
+          const nearPreferred = i >= preferredIndex - 1 && i <= preferredIndex + 2;
+          let status = 'available';
+          if (nearPreferred) {
+            if ((date.charCodeAt(9) + fIndex + i) % 9 === 0) status = 'occupied';
+            else if ((date.charCodeAt(8) + fIndex * 3 + i) % 13 === 0) status = 'partially_occupied';
+          } else if (h % 11 === 0) status = 'occupied';
+          else if (h % 17 === 0) status = 'partially_occupied';
+          slots.push({
+            facilityId: String(fid),
+            date,
+            slotIndex: i,
+            start: dt.toIsoLocal(date, av.FIRST_SLOT_MINUTES + i * av.SLOT_MINUTES),
+            end: dt.toIsoLocal(date, av.FIRST_SLOT_MINUTES + (i + 1) * av.SLOT_MINUTES),
+            status,
+            source: DEMO_SOURCE,
+            retrievedAt
+          });
+        }
+      }
+    }
+
+    const imported = {
+      source: DEMO_SOURCE,
+      retrievedAt,
+      slots,
+      warnings: []
+    };
+    return {
+      slots,
+      imported,
+      index: av.buildAvailabilityIndex(slots, facilities, dates),
+      dates,
+      facilities
+    };
+  }
+
+  return { DEMO_SOURCE, buildDemo };
+});
+
+
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RAUMFINDER = Object.assign(root.RAUMFINDER || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+
+  const dt = (typeof require === 'function')
+    ? require('./datetime.js')
+    : (root.RAUMFINDER || {});
+  const rec = (typeof require === 'function')
+    ? require('./recurrence.js')
+    : (root.RAUMFINDER || {});
+  const fac = (typeof require === 'function')
+    ? require('./facilities.js')
+    : (root.RAUMFINDER || {});
+
+  function buildBookingSummary(schedule, config) {
+    const lines = [
+      'Vorbereitete Reservierungsanfrage (nichts abgesendet)',
+      `Dauer: ${config.durationMinutes} Minuten`,
+      `Zeitfenster: ${config.earliestStart}–${config.latestStart}`,
+      ''
+    ];
+    for (const a of schedule.appointments) {
+      lines.push(`${a.date} (${rec.weekdayLabel(a.date)}): ${fac.facilityName(a.facilityId)}, ${a.startTime}–${a.endTime}`);
+    }
+    if (schedule.skipped.length) {
+      lines.push('', 'Nicht enthalten / ungeprüft:');
+      for (const s of schedule.skipped) lines.push(`${s.date}: ${s.reason}`);
+    }
+    lines.push('', 'Bitte vor dem Buchen manuell prüfen und fortfahren.');
+    return lines.join('\n');
+  }
+
+  return { buildBookingSummary };
+});
+
+
+(function () {
+  'use strict';
+
+  const H = window.RAUMFINDER;
+  const $ = id => document.getElementById(id);
+  const cache = H.createCache();
+
+  const state = {
+    imports: [],
+    merged: null,
+    index: null,
+    demo: false,
+    config: null,
+    result: null,
+    selected: null,
+    edited: null,
+    compare: new Set(),
+    calMonth: null,
+    calFacility: 'all',
+    calDate: null
+  };
+
+  const clone = obj => JSON.parse(JSON.stringify(obj));
+
+  function setStatus(message, kind) {
+    const el = $('status');
+    el.textContent = message;
+    el.className = 'notice ' + (kind || 'ok');
+  }
+
+  function showTab(name) {
+    for (const tab of document.querySelectorAll('nav.tabs button')) {
+      tab.classList.toggle('active', tab.dataset.tab === name);
+    }
+    for (const id of ['search', 'calendar', 'results', 'editor', 'reservation']) {
+      $('tab-' + id).classList.toggle('hidden', id !== name);
+    }
+  }
+
+  function defaultForm() {
+    const today = new Date();
+    const iso = d => d.toISOString().slice(0, 10);
+    const start = new Date(today.getTime() + 7 * 86400000);
+    const end = new Date(today.getTime() + 91 * 86400000);
+    $('startDate').value = iso(start);
+    $('endDate').value = iso(end);
+    $('occurrences').value = '';
+    $('intervalWeeks').value = 1;
+    $('duration').value = 90;
+    $('earliestStart').value = '17:00';
+    $('latestStart').value = '20:00';
+    $('latestFinish').value = '22:00';
+    $('preferredStart').value = '18:00';
+    $('increment').value = 30;
+    $('prep').value = 0;
+    $('cleanup').value = 0;
+    $('sameFacility').checked = false;
+    $('sameWeekday').checked = false;
+    $('sameStart').checked = false;
+    $('requireFull').checked = true;
+    $('allowMissing').value = 2;
+    $('allowPartial').checked = false;
+    $('excludedDates').value = '';
+    setCheckedValues('facility', ['16', '17', '18']);
+    setCheckedValues('weekday', ['1', '2', '3', '4']);
+  }
+
+  function setCheckedValues(name, values) {
+    const wanted = new Set(values.map(String));
+    for (const input of document.querySelectorAll(`input[name="${name}"]`)) {
+      input.checked = wanted.has(String(input.value));
+    }
+  }
+
+  function initControls() {
+    const facilities = $('facilityChecks');
+    for (const f of H.FACILITIES) {
+      const label = document.createElement('label');
+      label.className = 'check';
+      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"> ${f.name}`;
+      facilities.appendChild(label);
+    }
+    const weekdays = $('weekdayChecks');
+    for (const w of [{ v: 1, n: 'Mo' }, { v: 2, n: 'Di' }, { v: 3, n: 'Mi' }, { v: 4, n: 'Do' }, { v: 5, n: 'Fr' }, { v: 6, n: 'Sa' }, { v: 0, n: 'So' }]) {
+      const label = document.createElement('label');
+      label.className = 'check';
+      label.innerHTML = `<input type="checkbox" name="weekday" value="${w.v}"> ${w.n}`;
+      weekdays.appendChild(label);
+    }
+    defaultForm();
+
+    const prefs = cache.loadPreferences();
+    if (prefs.form) {
+      for (const [id, value] of Object.entries(prefs.form)) {
+        if (!$ (id)) continue;
+        if (typeof value === 'boolean') $(id).checked = value;
+        else $(id).value = value;
+      }
+    }
+
+    for (const tab of document.querySelectorAll('nav.tabs button')) {
+      tab.addEventListener('click', () => showTab(tab.dataset.tab));
+    }
+    $('searchForm').addEventListener('submit', ev => { ev.preventDefault(); runSearch(); });
+    $('resetForm').addEventListener('click', () => { defaultForm(); setStatus('Formular zurückgesetzt.', 'ok'); });
+    $('jsonInput').addEventListener('change', ev => importJsonFile(ev.target.files));
+    $('demoButton').addEventListener('click', loadDemo);
+    $('clearImports').addEventListener('click', () => {
+      if (!window.confirm('Geladene Verfügbarkeiten aus dieser Sitzung entfernen?')) return;
+      state.imports = [];
+      state.merged = null;
+      state.index = null;
+      state.demo = false;
+      state.calMonth = null;
+      state.calDate = null;
+      refreshSources();
+      renderCalendar();
+      setStatus('Geladene Verfügbarkeiten entfernt.', 'ok');
+    });
+    $('calPrev').addEventListener('click', () => shiftCalendarMonth(-1));
+    $('calNext').addEventListener('click', () => shiftCalendarMonth(1));
+    $('calToday').addEventListener('click', () => jumpCalendarToToday());
+    $('calFacility').addEventListener('change', ev => { state.calFacility = ev.target.value; renderCalendar(); });
+    $('filterFull').addEventListener('change', renderResults);
+    $('filterNoHallChange').addEventListener('change', renderResults);
+    $('filterConflicts').addEventListener('change', renderResults);
+    $('sortBy').addEventListener('change', renderResults);
+    $('rerunButton').addEventListener('click', () => { showTab('search'); $('searchForm').requestSubmit(); });
+    $('backToResults').addEventListener('click', () => showTab('results'));
+    $('copySummary').addEventListener('click', copySummary);
+  }
+
+  function readConfig() {
+    const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
+    const num = (id, fallback) => { const v = parseFloat($(id).value); return isFinite(v) ? v : fallback; };
+    return {
+      facilityIds: checked('facility'),
+      weekdays: checked('weekday').map(Number),
+      preferredFacilityIds: checked('facility'),
+      startDate: $('startDate').value,
+      endDate: $('endDate').value,
+      occurrences: $('occurrences').value ? num('occurrences', 0) : 0,
+      intervalWeeks: num('intervalWeeks', 1),
+      durationMinutes: num('duration', 90),
+      earliestStart: $('earliestStart').value,
+      latestStart: $('latestStart').value,
+      latestFinish: $('latestFinish').value,
+      preferredStart: $('preferredStart').value,
+      incrementMinutes: num('increment', 30),
+      prepMinutes: num('prep', 0),
+      cleanupMinutes: num('cleanup', 0),
+      sameFacility: $('sameFacility').checked,
+      sameWeekday: $('sameWeekday').checked,
+      sameStart: $('sameStart').checked,
+      requireFullCoverage: $('requireFull').checked,
+      allowMissing: num('allowMissing', 0),
+      allowPartial: $('allowPartial').checked,
+      excludedDates: $('excludedDates').value.split(/[,;\s]+/).map(s => H.parseIsoDate(s)).filter(Boolean),
+      resultLimit: 12
+    };
+  }
+
+  function saveForm(config) {
+    const form = {};
+    for (const id of ['startDate', 'endDate', 'occurrences', 'intervalWeeks', 'duration', 'earliestStart', 'latestStart', 'latestFinish', 'preferredStart', 'increment', 'prep', 'cleanup', 'sameFacility', 'sameWeekday', 'sameStart', 'requireFull', 'allowMissing', 'allowPartial', 'excludedDates']) {
+      form[id] = typeof $(id).checked === 'boolean' ? $(id).checked : $(id).value;
+    }
+    cache.savePreferences({ form });
+  }
+
+  function refreshSources() {
+    const list = $('sourceList');
+    list.textContent = '';
+    const badge = $('modeBadge');
+    if (state.demo) {
+      badge.textContent = 'DEMO-MODUS – synthetische Daten';
+      badge.className = 'badge demo';
+      const li = document.createElement('li');
+      li.textContent = H.DEMO_SOURCE;
+      list.appendChild(li);
+      return;
+    }
+    if (!state.imports.length) {
+      badge.textContent = 'Keine Daten geladen';
+      badge.className = 'badge';
+      return;
+    }
+    badge.textContent = `${state.imports.length} Import${state.imports.length === 1 ? '' : 'e'}`;
+    badge.className = 'badge';
+    for (const imp of state.imports) {
+      const li = document.createElement('li');
+      const days = [...new Set((imp.slots || []).map(s => s.date))].sort();
+      li.textContent = `${imp.source} · ${(imp.slots || []).length} Slots · ${days.length ? days[0] + ' bis ' + days[days.length - 1] : 'keine Tage'}`;
+      list.appendChild(li);
+    }
+  }
+
+  function isoLocalDate(date) {
+    const p = n => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+  }
+
+  function dataBounds() {
+    if (!state.merged || !state.merged.dates || !state.merged.dates.length) return null;
+    const dates = state.merged.dates.slice().sort();
+    return { start: dates[0], end: dates[dates.length - 1] };
+  }
+
+  function alignFormToData() {
+    const bounds = dataBounds();
+    if (!bounds) return { bounds: null, changed: false };
+    const today = isoLocalDate(new Date());
+    const clamp = value => value < bounds.start ? bounds.start : value > bounds.end ? bounds.end : value;
+    const previousStart = $('startDate').value;
+    const previousEnd = $('endDate').value;
+    let start = previousStart ? clamp(previousStart) : (today >= bounds.start && today <= bounds.end ? today : bounds.start);
+    let end = previousEnd ? clamp(previousEnd) : bounds.end;
+    if (end < start) end = bounds.end;
+    $('startDate').value = start;
+    $('endDate').value = end;
+    return { bounds, changed: start !== previousStart || end !== previousEnd };
+  }
+
+  function resetCalendarForData() {
+    const bounds = dataBounds();
+    if (!bounds) {
+      state.calMonth = null;
+      state.calDate = null;
+      return;
+    }
+    const todayMonth = isoLocalDate(new Date()).slice(0, 7);
+    const month = todayMonth >= bounds.start.slice(0, 7) && todayMonth <= bounds.end.slice(0, 7)
+      ? todayMonth
+      : bounds.start.slice(0, 7);
+    state.calMonth = { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) };
+    state.calDate = null;
+  }
+
+  function applyImports(imported, warnings) {
+    state.demo = false;
+    state.imports = imported;
+    if (imported.length) {
+      state.merged = H.mergeImports(imported);
+      state.index = H.buildAvailabilityIndex(state.merged.slots, state.merged.facilities, state.merged.dates);
+      const aligned = alignFormToData();
+      resetCalendarForData();
+      const parts = [`${imported.length} JSON-Import(e) geladen.`];
+      if (aligned.changed) parts.push('Suchzeitraum auf verfügbare Daten begrenzt.');
+      if (warnings.length) parts.push('Hinweise: ' + warnings.slice(0, 3).join(' | '));
+      setStatus(parts.join(' '), warnings.length ? 'warn' : 'ok');
+    } else {
+      state.merged = null;
+      state.index = null;
+      state.calMonth = null;
+      state.calDate = null;
+      setStatus('Keine Daten konnten gelesen werden. ' + warnings.join(' | '), 'danger');
+    }
+    refreshSources();
+    renderCalendar();
+  }
+
+  function calendarFacilityIds() {
+    if (!state.merged) return [];
+    if (state.calFacility === 'all') return state.merged.facilities.slice();
+    return state.merged.facilities.includes(state.calFacility) ? [state.calFacility] : [];
+  }
+
+  function refreshCalendarFacilities() {
+    const select = $('calFacility');
+    select.textContent = '';
+    const all = document.createElement('option');
+    all.value = 'all';
+    all.textContent = 'Alle Räume';
+    select.appendChild(all);
+    if (state.merged) {
+      for (const fid of state.merged.facilities) {
+        const option = document.createElement('option');
+        option.value = fid;
+        const facility = H.FACILITIES.find(f => f.id === fid);
+        option.textContent = facility ? facility.name : fid;
+        select.appendChild(option);
+      }
+    }
+    const valid = state.calFacility === 'all' || (state.merged && state.merged.facilities.includes(state.calFacility));
+    select.value = valid ? state.calFacility : 'all';
+    state.calFacility = select.value;
+  }
+
+  function calendarCount(date) {
+    const counts = { available: 0, occupied: 0, partial: 0, unknown: 0, hasData: false };
+    for (const fid of calendarFacilityIds()) {
+      const row = state.index && state.index[fid] && state.index[fid][date];
+      if (!row) continue;
+      counts.hasData = true;
+      for (const value of row) {
+        if (value === 'available') counts.available++;
+        else if (value === 'occupied') counts.occupied++;
+        else if (value === 'partially_occupied') counts.partial++;
+        else counts.unknown++;
+      }
+    }
+    return counts;
+  }
+
+  function inSearchRange(date) {
+    return !!state.config && date >= state.config.startDate && date <= state.config.endDate;
+  }
+
+  function sourceForDate(date) {
+    if (!state.merged) return '';
+    const sources = new Set();
+    for (const slot of state.merged.slots) {
+      if (slot.date === date && slot.source) sources.add(slot.source);
+    }
+    return [...sources].join(' | ');
+  }
+
+  function shiftCalendarMonth(delta) {
+    if (!state.calMonth) return;
+    let year = state.calMonth.year;
+    let month = state.calMonth.month + delta;
+    while (month < 1) { month += 12; year -= 1; }
+    while (month > 12) { month -= 12; year += 1; }
+    state.calMonth = { year, month };
+    state.calDate = null;
+    renderCalendar();
+  }
+
+  function jumpCalendarToToday() {
+    const bounds = dataBounds();
+    if (!bounds) return;
+    const today = isoLocalDate(new Date());
+    const month = today.slice(0, 7) >= bounds.start.slice(0, 7) && today.slice(0, 7) <= bounds.end.slice(0, 7)
+      ? today.slice(0, 7)
+      : bounds.start.slice(0, 7);
+    state.calMonth = { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) };
+    state.calDate = today >= bounds.start && today <= bounds.end ? today : null;
+    renderCalendar();
+  }
+
+  function worstStatus(values) {
+    const list = values.filter(Boolean).map(H.displayStatus);
+    if (!list.length) return 'unknown';
+    if (list.includes('occupied')) return 'occupied';
+    if (list.includes('partial')) return 'partial';
+    if (list.every(v => v === 'available')) return 'available';
+    return 'unknown';
+  }
+
+  function segmentsFor(row) {
+    if (!row) return [{ start: 0, end: 33, status: 'no-data' }];
+    const out = [];
+    for (let i = 0; i < 33; i++) {
+      const status = H.displayStatus(row[i]);
+      const last = out[out.length - 1];
+      if (last && last.status === status) last.end = i + 1;
+      else out.push({ start: i, end: i + 1, status });
+    }
+    return out;
+  }
+
+  function aggregateRow(date) {
+    const ids = state.merged ? state.merged.facilities : [];
+    const row = new Array(33).fill('unknown');
+    for (let i = 0; i < 33; i++) {
+      row[i] = worstStatus(ids.map(fid => state.index[fid] && state.index[fid][date] && state.index[fid][date][i]));
+    }
+    return row;
+  }
+
+  function slotLabel(index) {
+    const minutes = 7 * 60 + index * 30;
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  }
+
+  function renderCalendarDetail() {
+    const host = $('calDetail');
+    host.textContent = '';
+    if (!state.calDate || !state.index || !calendarFacilityIds().length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = 'Tag auswählen, um Zeitfenster zu prüfen.';
+      host.appendChild(p);
+      return;
+    }
+    const date = state.calDate;
+    const counts = calendarCount(date);
+    const heading = document.createElement('h3');
+    heading.textContent = `${date} (${H.weekdayLabel(date)})`;
+    host.appendChild(heading);
+    const summary = document.createElement('div');
+    summary.className = 'detail-summary';
+    const parts = [`${counts.available} bestätigt frei`, `${counts.occupied} belegt`, `${counts.partial} teilweise`, `${counts.unknown} ungeprüft`];
+    if (!counts.hasData) parts.push('keine importierten Daten für diesen Tag');
+    const source = sourceForDate(date);
+    if (source) parts.push(`Quelle: ${source}`);
+    summary.textContent = parts.join(' · ');
+    host.appendChild(summary);
+
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = 'Gleiche 30-Minuten-Status sind zu Balken zusammengefasst. Ungeprüft heißt: keine verlässlichen Daten im Import – nie als frei verwenden.';
+    host.appendChild(note);
+
+    const grid = document.createElement('div');
+    grid.className = 'hour-grid';
+    const corner = document.createElement('div');
+    corner.style.gridColumn = '1';
+    corner.style.gridRow = '1';
+    grid.appendChild(corner);
+    for (let i = 0; i < 33; i++) {
+      const head = document.createElement('div');
+      head.className = 'hour-head';
+      head.style.gridColumn = String(i + 2);
+      head.style.gridRow = '1';
+      head.textContent = i % 2 === 0 ? slotLabel(i) : '';
+      grid.appendChild(head);
+    }
+    const rows = [];
+    if (state.calFacility === 'all') {
+      rows.push({ name: 'Sammelansicht', row: aggregateRow(date) });
+    }
+    for (const fid of calendarFacilityIds()) {
+      const facility = H.FACILITIES.find(f => f.id === fid);
+      rows.push({
+        name: facility ? facility.name : fid,
+        row: state.index[fid] && state.index[fid][date]
+      });
+    }
+    const meaning = {
+      available: 'bestätigt frei',
+      occupied: 'belegt',
+      partial: 'teilweise belegt',
+      unknown: 'ungeprüft – keine bestätigten Daten',
+      'no-data': 'keine importierten Daten'
+    };
+    const short = { available: 'frei', occupied: 'belegt', partial: 'teilweise', unknown: 'ungeprüft', 'no-data': 'keine Daten' };
+    const rangeList = document.createElement('div');
+    rangeList.className = 'range-summary';
+
+    rows.forEach((item, rowIndex) => {
+      const gridRow = String(rowIndex + 2);
+      const label = document.createElement('div');
+      label.className = 'row-label';
+      label.style.gridColumn = '1';
+      label.style.gridRow = gridRow;
+      label.textContent = item.name;
+      grid.appendChild(label);
+
+      const segments = segmentsFor(item.row);
+      segments.forEach(seg => {
+        const cell = document.createElement('div');
+        cell.className = `hour-cell segment ${seg.status}`;
+        cell.style.gridColumn = `${seg.start + 2} / span ${seg.end - seg.start}`;
+        cell.style.gridRow = gridRow;
+        cell.title = `${item.name} · ${date} · ${slotLabel(seg.start)}–${slotLabel(seg.end)}: ${meaning[seg.status]}`;
+        if (seg.end - seg.start >= 3) cell.textContent = short[seg.status];
+        grid.appendChild(cell);
+      });
+
+      const line = document.createElement('div');
+      line.className = 'range-row';
+      const lineLabel = document.createElement('span');
+      lineLabel.className = 'range-label';
+      lineLabel.textContent = item.name;
+      const chips = document.createElement('span');
+      chips.className = 'chips';
+      segments.forEach(seg => {
+        const chip = document.createElement('span');
+        chip.className = `chip ${seg.status}`;
+        chip.textContent = `${slotLabel(seg.start)}–${slotLabel(seg.end)} ${short[seg.status]}`;
+        chips.appendChild(chip);
+      });
+      line.appendChild(lineLabel);
+      line.appendChild(chips);
+      rangeList.appendChild(line);
+    });
+    host.appendChild(grid);
+    host.appendChild(rangeList);
+  }
+
+  function renderCalendar() {
+    refreshCalendarFacilities();
+    const host = $('calMonth');
+    const label = $('calMonthLabel');
+    host.textContent = '';
+    if (!state.merged || !state.calMonth) {
+      label.textContent = '–';
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = 'Keine Verfügbarkeiten geladen.';
+      host.appendChild(empty);
+      renderCalendarDetail();
+      return;
+    }
+
+    const { year, month } = state.calMonth;
+    label.textContent = new Intl.DateTimeFormat('de-AT', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+    const weekdays = document.createElement('div');
+    weekdays.className = 'cal-weekdays';
+    for (const name of ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']) {
+      const el = document.createElement('div');
+      el.textContent = name;
+      weekdays.appendChild(el);
+    }
+    host.appendChild(weekdays);
+
+    const firstWeekday = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+    const dayCount = new Date(year, month, 0).getDate();
+    let week = document.createElement('div');
+    week.className = 'cal-week';
+    for (let i = 0; i < firstWeekday; i++) {
+      const blank = document.createElement('div');
+      blank.className = 'cal-cell empty-day';
+      week.appendChild(blank);
+    }
+    for (let day = 1; day <= dayCount; day++) {
+      const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const counts = calendarCount(date);
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cal-cell';
+      if (!counts.hasData) cell.classList.add('no-data');
+      if (inSearchRange(date)) cell.classList.add('in-range');
+      if (state.calDate === date) cell.classList.add('selected');
+      cell.title = `${date}: ${counts.available} frei, ${counts.occupied} belegt, ${counts.partial} teilweise, ${counts.unknown} ungeprüft`;
+
+      const number = document.createElement('span');
+      number.className = 'day-num';
+      number.textContent = String(day);
+      cell.appendChild(number);
+      const count = document.createElement('span');
+      count.className = 'day-count';
+      count.textContent = counts.hasData ? `${counts.available} frei` : 'keine Daten';
+      cell.appendChild(count);
+      const bar = document.createElement('div');
+      bar.className = 'day-bar';
+      const total = counts.available + counts.occupied + counts.partial + counts.unknown;
+      if (total) {
+        for (const key of ['available', 'occupied', 'partial', 'unknown']) {
+          if (!counts[key]) continue;
+          const segment = document.createElement('i');
+          segment.className = key;
+          segment.style.width = `${counts[key] / total * 100}%`;
+          bar.appendChild(segment);
+        }
+      }
+      cell.appendChild(bar);
+      cell.addEventListener('click', () => { state.calDate = date; renderCalendar(); });
+      week.appendChild(cell);
+      if ((firstWeekday + day) % 7 === 0) {
+        host.appendChild(week);
+        week = document.createElement('div');
+        week.className = 'cal-week';
+      }
+    }
+    if (week.children.length) host.appendChild(week);
+    renderCalendarDetail();
+  }
+
+  async function importJsonFile(fileList) {
+    const file = fileList && fileList[0];
+    if (!file) return;
+    setStatus(`Lese ${file.name} …`, 'ok');
+    try {
+      const text = await file.text();
+      const parsed = H.parseAvailabilityJson(text);
+      applyImports(parsed.imports, parsed.warnings);
+    } catch (err) {
+      setStatus('JSON-Import fehlgeschlagen: ' + err.message, 'danger');
+    }
+    $('jsonInput').value = '';
+  }
+
+  async function loadAnnotations() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    try {
+      const response = await fetch('annotations.json', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      H.setFacilityLabels(data.facilities || data.rooms || data);
+    } catch (err) {
+      setStatus('Raumbezeichnungen konnten nicht geladen werden: ' + err.message, 'warn');
+    }
+  }
+
+  async function autoLoadHostedData() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    setStatus('Lade availability.json von dieser Site …', 'ok');
+    try {
+      const response = await fetch('availability.json', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const parsed = H.parseAvailabilityJson(await response.text());
+      applyImports(parsed.imports, parsed.warnings);
+    } catch (err) {
+      setStatus('Automatisches Laden nicht möglich: ' + err.message + '. Bitte Datei manuell auswählen.', 'warn');
+    }
+  }
+
+  function loadDemo() {
+    const config = readConfig();
+    const demo = H.buildDemo(config);
+    state.demo = true;
+    state.imports = [demo.imported];
+    state.merged = { sources: [{ source: H.DEMO_SOURCE }], facilities: demo.facilities, dates: demo.dates, slots: demo.slots };
+    state.index = demo.index;
+    state.result = null;
+    state.selected = null;
+    state.edited = null;
+    resetCalendarForData();
+    refreshSources();
+    renderCalendar();
+    setStatus('Demo-Modus aktiv: synthetische Daten. Keine echten Verfügbarkeiten!', 'warn');
+  }
+
+  function runSearch() {
+    const config = readConfig();
+    state.config = config;
+    saveForm(config);
+    if (!config.facilityIds.length) {
+      setStatus('Bitte mindestens einen Raum auswählen.', 'danger');
+      return;
+    }
+    if (!config.startDate || !config.endDate) {
+      setStatus('Bitte Start- und Enddatum angeben.', 'danger');
+      return;
+    }
+    let index = state.index;
+    if (state.demo) {
+      const demo = H.buildDemo(config);
+      state.index = demo.index;
+      state.merged = { sources: [{ source: H.DEMO_SOURCE }], facilities: demo.facilities, dates: demo.dates, slots: demo.slots };
+      index = demo.index;
+    } else if (!index) {
+      setStatus('Keine Verfügbarkeiten geladen. Bitte zuerst availability.json auswählen oder Demo-Modus starten.', 'danger');
+      showTab('search');
+      return;
+    }
+    state.result = H.optimize(config, index);
+    state.selected = null;
+    state.edited = null;
+    state.compare.clear();
+    if (!state.result.dates.length) {
+      setStatus('Für die gewählten Regeln wurden keine Termine erzeugt.', 'danger');
+    } else if (!state.result.schedules.length) {
+      setStatus('Keine zulässigen Vorschläge gefunden. Harte Vorgaben prüfen.', 'warn');
+    } else {
+      setStatus(`${state.result.schedules.length} Vorschläge gefunden.`, 'ok');
+    }
+    const bounds = dataBounds();
+    if (!state.demo && bounds && (config.startDate < bounds.start || config.endDate > bounds.end)) {
+      setStatus($('status').textContent + ` Achtung: Der Suchzeitraum liegt teilweise außerhalb der importierten Daten (${bounds.start} – ${bounds.end}).`, 'warn');
+    }
+    renderCalendar();
+    renderResults();
+    showTab('results');
+  }
+
+  function intervalTimelineHtml(intervals, schedule, excluded) {
+    if (!intervals || !intervals.length) return '';
+    return '<div class="timeline">' + intervals.map(interval => {
+      const appointment = schedule.appointments.find(a => a.intervalIndex === interval.index);
+      const skipped = schedule.skipped.find(s => s.intervalIndex === interval.index);
+      let state = 'unknown';
+      let date = interval.dates[0];
+      let detail = 'Kein bestätigter Termin';
+      if (appointment) {
+        date = appointment.date;
+        state = appointment.state === 'available' ? 'available' : appointment.state === 'conflict' ? 'conflict' : 'unknown';
+        detail = `${appointment.facilityName}, ${appointment.startTime}–${appointment.endTime}`;
+      } else if (skipped) {
+        date = skipped.date;
+        state = skipped.reason === 'unknown' ? 'unknown' : 'conflict';
+        detail = `Nicht enthalten: ${skipped.reason}`;
+      } else if (excluded.includes(date)) state = 'excluded';
+      const label = `${interval.index + 1}`;
+      return `<button type="button" class="dot ${state}" data-date="${date}" title="Intervall ${interval.index + 1} · ${date}\n${detail}" aria-label="Intervall ${interval.index + 1}: ${detail}">${label}</button>`;
+    }).join('') + '</div>';
+  }
+
+  function countSummary(items, getKey, getLabel, options) {
+    const opts = options || {};
+    const counts = new Map();
+    for (const item of items) {
+      const key = getKey(item);
+      if (key === undefined || key === null || key === '') continue;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const keys = [...counts.keys()];
+    if (opts.order) keys.sort((a, b) => opts.order.indexOf(a) - opts.order.indexOf(b));
+    const rawLabels = keys.map(key => getLabel(key));
+    if (!rawLabels.length) return '–';
+    if (rawLabels.length === 1) return rawLabels[0];
+    const labels = rawLabels.map((label, i) => {
+      const n = counts.get(keys[i]);
+      return n > 1 ? `${label} (${n}x)` : label;
+    });
+    if (labels.length === 2) return `${labels[0]} und ${labels[1]}`;
+    return `${labels.slice(0, -1).join(', ')} und ${labels[labels.length - 1]}`;
+  }
+
+  function scheduleSummaryHtml(schedule) {
+    const appointments = (schedule.appointments || []).filter(Boolean);
+    const halls = countSummary(
+      appointments,
+      a => a.facilityId,
+      id => (H.FACILITY_BY_ID[String(id)] || {}).short || H.facilityName(id)
+    );
+    const days = countSummary(
+      appointments,
+      a => H.weekdayLabel(a.date),
+      label => label,
+      { order: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] }
+    );
+    const times = countSummary(appointments, a => a.startTime, time => time);
+    const duration = state.config ? state.config.durationMinutes : null;
+    const durationText = duration ? ` · ${duration} Min` : '';
+    return `<div class="result-summary">
+      <span><b>Raum:</b> ${escapeHtml(halls)}</span>
+      <span><b>Tage:</b> ${escapeHtml(days)}</span>
+      <span><b>Zeit:</b> ${escapeHtml(times)}${durationText}</span>
+    </div>`;
+  }
+
+  function visibleSchedules() {
+    if (!state.result) return [];
+    let list = state.result.schedules.slice();
+    if ($('filterFull').checked) list = list.filter(s => s.metrics.missing === 0 && s.metrics.conflicts === 0 && s.metrics.unknown === 0);
+    if ($('filterNoHallChange').checked) list = list.filter(s => s.metrics.facilityChanges === 0);
+    const maxConflicts = parseInt($('filterConflicts').value, 10);
+    if (isFinite(maxConflicts)) list = list.filter(s => s.metrics.conflicts <= maxConflicts);
+    const sort = $('sortBy').value;
+    list.sort((a, b) => {
+      if (sort === 'consistency') return (a.metrics.facilityChanges + a.metrics.weekdayChanges + a.metrics.startChanges) - (b.metrics.facilityChanges + b.metrics.weekdayChanges + b.metrics.startChanges) || b.metrics.score - a.metrics.score;
+      if (sort === 'coverage') return b.metrics.confirmed - a.metrics.confirmed || b.metrics.score - a.metrics.score;
+      if (sort === 'time') {
+        const pa = H.parseMinutes(a.appointments[0]?.startTime || '23:59');
+        const pb = H.parseMinutes(b.appointments[0]?.startTime || '23:59');
+        return Math.abs(pa - H.parseMinutes(state.config.preferredStart)) - Math.abs(pb - H.parseMinutes(state.config.preferredStart)) || b.metrics.score - a.metrics.score;
+      }
+      return b.metrics.score - a.metrics.score;
+    });
+    return list;
+  }
+
+  function renderResults() {
+    const host = $('resultsList');
+    host.textContent = '';
+    const schedules = visibleSchedules();
+    if (!schedules.length) {
+      host.innerHTML = '<p class="empty">Keine passenden Vorschläge. Filter anpassen oder Suche erneut starten.</p>';
+    }
+    for (const s of schedules) {
+      const card = document.createElement('article');
+      card.className = 'result-card' + (state.selected === s.id ? ' selected' : '');
+      const m = s.metrics;
+      card.innerHTML = `
+        <div class="result-head">
+          <div><strong>Vorschlag ${s.id.replace('candidate-', '')}</strong> · ${m.confirmed}/${m.confirmed + m.missing} bestätigt</div>
+          <div class="score">${m.score}</div>
+        </div>
+        ${scheduleSummaryHtml(s)}
+        <div class="metrics">
+          <span class="metric">Konflikte: ${m.conflicts}</span>
+          <span class="metric">Ungeprüft: ${m.unknown}</span>
+          <span class="metric">Raumwechsel: ${m.facilityChanges}</span>
+          <span class="metric">Zeitwechsel: ${m.startChanges}</span>
+          <span class="metric">Wochentagwechsel: ${m.weekdayChanges}</span>
+        </div>
+        <div class="explain">${s.explanation.map(e => escapeHtml(e)).join(' · ')}</div>
+        ${intervalTimelineHtml(state.result.intervals, s, state.config?.excludedDates || [])}
+        <div class="actions">
+          <button type="button" class="secondary" data-select="${s.id}">Auswählen & bearbeiten</button>
+          <label class="check"><input type="checkbox" data-compare="${s.id}" ${state.compare.has(s.id) ? 'checked' : ''}> Vergleichen</label>
+        </div>`;
+      card.querySelectorAll('.dot').forEach(dot => dot.addEventListener('click', () => {
+        const date = dot.dataset.date;
+        const a = s.appointments.find(x => x.date === date);
+        const skip = s.skipped.find(x => x.date === date);
+        window.alert(`${date}\n` + (a ? `${a.facilityName}, ${a.startTime}–${a.endTime}` : skip ? `Nicht enthalten: ${skip.reason}` : 'Kein Termin'));
+      }));
+      card.querySelector('[data-select]').addEventListener('click', () => selectSchedule(s.id));
+      card.querySelector('[data-compare]').addEventListener('change', ev => {
+        if (ev.target.checked) {
+          if (state.compare.size >= 3) { ev.target.checked = false; window.alert('Maximal 3 Vorschläge vergleichen.'); return; }
+          state.compare.add(s.id);
+        } else state.compare.delete(s.id);
+        renderCompare();
+      });
+      host.appendChild(card);
+    }
+    renderCompare();
+  }
+
+  function renderCompare() {
+    const host = $('compareView');
+    host.textContent = '';
+    const list = state.result ? state.result.schedules.filter(s => state.compare.has(s.id)) : [];
+    if (!list.length) {
+      host.innerHTML = '<p class="empty">Keine Vorschläge zum Vergleich markiert.</p>';
+      return;
+    }
+    for (const s of list) {
+      const div = document.createElement('div');
+      div.className = 'result-card';
+      div.innerHTML = `<strong>${s.id.replace('candidate-', '')}</strong><div class="score">${s.metrics.score}</div>
+        <div class="explain">${s.explanation.map(escapeHtml).join('<br>')}</div>
+        ${scheduleSummaryHtml(s)}
+        <div class="metrics"><span class="metric">bestätigt ${s.metrics.confirmed}</span><span class="metric">Konflikte ${s.metrics.conflicts}</span><span class="metric">Raumwechsel ${s.metrics.facilityChanges}</span></div>
+        ${intervalTimelineHtml(state.result.intervals, s, state.config?.excludedDates || [])}`;
+      host.appendChild(div);
+    }
+  }
+
+  function selectSchedule(id) {
+    state.selected = id;
+    const found = state.result.schedules.find(s => s.id === id);
+    state.edited = clone(found);
+    recomputeEditedMetrics();
+    renderEditor();
+    renderResults();
+    renderReservation();
+    showTab('editor');
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function startOptions() {
+    return H.startSteps(state.config);
+  }
+
+  function facilityOptions(selected) {
+    return state.config.facilityIds.map(fid => `<option value="${fid}" ${fid === selected ? 'selected' : ''}>${H.facilityName(fid)}</option>`).join('');
+  }
+
+  function startSelectOptions(selected) {
+    return startOptions().map(m => {
+      const t = H.formatMinutes(m);
+      return `<option value="${m}" ${m === selected ? 'selected' : ''}>${t}</option>`;
+    }).join('');
+  }
+
+  function validateAppointment(a) {
+    const ev = H.evaluateInterval(state.index, a.facilityId, a.date, a.startMinutes, state.config.durationMinutes, state.config.prepMinutes, state.config.cleanupMinutes, !!state.config.allowPartial);
+    a.state = ev.state;
+    a.facilityName = H.facilityName(a.facilityId);
+    a.startTime = H.formatMinutes(a.startMinutes);
+    a.endTime = H.formatMinutes(a.startMinutes + state.config.durationMinutes);
+    return ev;
+  }
+
+  function recomputeEditedMetrics() {
+    if (!state.edited || !state.config) return;
+    const s = state.edited;
+    const m = { confirmed: 0, missing: 0, conflicts: 0, unknown: 0, facilityChanges: 0, weekdayChanges: 0, startChanges: 0, startDeviation: 0, facilityPreference: 0, distinctCombos: 0 };
+    let lastFacility = null, lastWeekday = null, lastStart = null;
+    const combos = new Set();
+    const pref = H.parseMinutes(state.config.preferredStart) || 1080;
+    for (const a of s.appointments) {
+      validateAppointment(a);
+      if (a.state === 'available') m.confirmed++;
+      else if (a.state === 'conflict') m.conflicts++;
+      else m.unknown++;
+      if (lastFacility && lastFacility !== a.facilityId) m.facilityChanges++;
+      if (lastWeekday !== null && lastWeekday !== a.weekday) m.weekdayChanges++;
+      if (lastStart !== null && lastStart !== a.startMinutes) m.startChanges++;
+      m.startDeviation += Math.abs(a.startMinutes - pref);
+      lastFacility = a.facilityId; lastWeekday = a.weekday; lastStart = a.startMinutes;
+      combos.add(`${a.facilityId}@${a.startMinutes}`);
+    }
+    for (const skip of s.skipped) {
+      m.missing++;
+      if (skip.reason === 'unknown') m.unknown++; else m.conflicts++;
+    }
+    m.distinctCombos = combos.size;
+    m.score = H.scoreFor(m, state.config);
+    s.metrics = m;
+  }
+
+  function intervalOptions(intervalIndex) {
+    const interval = (state.result.intervals || []).find(i => i.index === intervalIndex);
+    if (!interval) return [];
+    const seen = new Map();
+    for (const date of interval.dates) {
+      const data = state.result.options.allByDate.get(date);
+      for (const option of (data && data.available) || []) {
+        const key = `${date}|${option.facilityId}|${option.startMinutes}`;
+        if (!seen.has(key)) seen.set(key, option);
+      }
+    }
+    return [...seen.values()];
+  }
+
+  function alternativeSelectValue(option) {
+    return `${option.date}|${option.facilityId}|${option.startMinutes}`;
+  }
+
+  function alternativeLabel(option) {
+    return `${option.facilityName} ${option.startTime}`;
+  }
+
+  function alternativeOptionsHtml(options, selectedValue) {
+    const groups = new Map();
+    for (const option of options) {
+      if (!groups.has(option.date)) groups.set(option.date, []);
+      groups.get(option.date).push(option);
+    }
+    return [...groups.entries()].map(([date, list]) => {
+      const items = list.map(o => {
+        const value = alternativeSelectValue(o);
+        const selected = value === selectedValue ? ' selected' : '';
+        return `<option value="${value}"${selected}>${escapeHtml(alternativeLabel(o))}</option>`;
+      }).join('');
+      return `<optgroup label="${date} (${H.weekdayLabel(date)})">${items}</optgroup>`;
+    }).join('');
+  }
+
+  function applyAlternative(appointment, option) {
+    appointment.date = option.date;
+    appointment.weekday = H.weekdayIndex(option.date);
+    appointment.facilityId = option.facilityId;
+    appointment.facilityName = H.facilityName(option.facilityId);
+    appointment.startMinutes = option.startMinutes;
+    appointment.startTime = H.formatMinutes(option.startMinutes);
+    appointment.endTime = H.formatMinutes(option.startMinutes + state.config.durationMinutes);
+  }
+
+  function renderEditor() {
+    const host = $('editorContent');
+    if (!state.edited || !state.result) {
+      host.innerHTML = '<p class="empty">Bitte zuerst einen Vorschlag auswählen.</p>';
+      return;
+    }
+    const s = state.edited;
+    const original = state.result.schedules.find(x => x.id === s.id) || { appointments: [] };
+    let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Intervall. Die Auswahl zeigt bestätigt freie Alternativen im selben Intervall.</p>`;
+    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
+    for (let i = 0; i < s.appointments.length; i++) {
+      const a = s.appointments[i];
+      const originalAppt = original.appointments.find(o => o.intervalIndex === a.intervalIndex || o.date === a.date);
+      const edited = !originalAppt || originalAppt.date !== a.date || originalAppt.facilityId !== a.facilityId || originalAppt.startMinutes !== a.startMinutes;
+      const options = intervalOptions(a.intervalIndex).slice();
+      const current = { date: a.date, facilityId: a.facilityId, startMinutes: a.startMinutes, facilityName: a.facilityName, startTime: a.startTime };
+      const values = new Set(options.map(alternativeSelectValue));
+      if (!values.has(alternativeSelectValue(current))) options.unshift(current);
+      html += `<tr class="${edited ? 'row-edited' : ''}">
+        <td>${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
+        <td><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
+        <td><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
+        <td>${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
+        <td><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
+      </tr>`;
+    }
+    for (let i = 0; i < s.skipped.length; i++) {
+      const skip = s.skipped[i];
+      const opts = intervalOptions(skip.intervalIndex);
+      html += `<tr><td>${(skip.intervalIndex ?? i) + 1}</td>
+        <td><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
+        <td><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
+        <td>Nicht enthalten: ${skip.reason}</td><td><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
+    }
+    html += '</tbody></table>';
+    if (s.metrics.conflicts || s.metrics.unknown) {
+      html += '<div class="notice danger" style="margin-top:12px">Einige Termine sind nicht bestätigt verfügbar. Sie werden in der Zusammenfassung als Konflikt bzw. ungeprüft gekennzeichnet.</div>';
+    }
+    const analysis = H.analyzeSchedule(s, state.result.options, state.config);
+    if (analysis.length) {
+      html += '<h3>Hinweise zu fehlenden Terminen</h3><ul>';
+      for (const item of analysis) {
+        html += `<li>${item.date}: ${item.reason}${item.suggestions.length ? ' – ' + item.suggestions.map(x => escapeHtml(x.text)).join('; ') : ''}</li>`;
+      }
+      html += '</ul>';
+    }
+    host.innerHTML = html;
+
+    host.querySelectorAll('[data-alternative]').forEach(sel => sel.addEventListener('change', () => {
+      if (!sel.value) return;
+      const [date, facilityId, start] = sel.value.split('|');
+      applyAlternative(s.appointments[+sel.dataset.alternative], { date, facilityId, startMinutes: +start, facilityName: H.facilityName(facilityId), startTime: H.formatMinutes(+start) });
+      recomputeEditedMetrics();
+      renderEditor();
+      renderReservation();
+    }));
+    host.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => {
+      const removed = s.appointments.splice(+btn.dataset.remove, 1)[0];
+      s.skipped.push({ date: removed.date, reason: 'manuell entfernt', intervalIndex: removed.intervalIndex });
+      recomputeEditedMetrics();
+      renderEditor();
+      renderReservation();
+    }));
+    host.querySelectorAll('[data-add]').forEach(btn => btn.addEventListener('click', () => {
+      const sel = host.querySelector(`[data-skip="${btn.dataset.add}"]`);
+      if (!sel.value) { window.alert('Bitte eine Alternative auswählen.'); return; }
+      const skip = s.skipped[+btn.dataset.add];
+      const [date, facilityId, start] = sel.value.split('|');
+      const option = { date, facilityId, startMinutes: +start, facilityName: H.facilityName(facilityId), startTime: H.formatMinutes(+start) };
+      const appointment = {};
+      applyAlternative(appointment, option);
+      appointment.intervalIndex = skip.intervalIndex;
+      s.appointments.push(appointment);
+      s.skipped.splice(+btn.dataset.add, 1);
+      recomputeEditedMetrics();
+      renderEditor();
+      renderReservation();
+    }));
+  }
+
+  function renderReservation() {
+    const summary = $('bookingSummary');
+    if (!state.edited || !state.config) {
+      summary.value = 'Bitte zuerst einen Vorschlag auswählen.';
+      $('bookingWarning').textContent = '';
+      return;
+    }
+    summary.value = H.buildBookingSummary(state.edited, state.config);
+    const bad = state.edited.metrics.conflicts + state.edited.metrics.unknown;
+    $('bookingWarning').textContent = bad
+      ? `Achtung: ${bad} Termin(e) sind nicht bestätigt verfügbar. Bitte vor dem Buchen erneut prüfen.`
+      : 'Alle aufgeführten Termine sind in den geladenen Daten bestätigt frei. Dennoch vor dem Buchen erneut prüfen.';
+  }
+
+  async function copySummary() {
+    const text = $('bookingSummary').value;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+      else {
+        $('bookingSummary').select();
+        document.execCommand('copy');
+      }
+      setStatus('Zusammenfassung kopiert.', 'ok');
+    } catch (e) {
+      setStatus('Kopieren nicht möglich. Bitte Text manuell markieren.', 'warn');
+    }
+  }
+
+  async function bootstrap() {
+    await loadAnnotations();
+    initControls();
+    renderCalendar();
+    await autoLoadHostedData();
+  }
+
+  bootstrap();
+})();
+
+</script>
+</body>
+</html>

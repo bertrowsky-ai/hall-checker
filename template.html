@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termin-Finder – wiederkehrende Termine</title>
+  <style>
+/*__STYLES__*/
+  </style>
+</head>
+<body>
+<header>
+  <h1>Termin-Finder</h1>
+  <p>Wiederkehrende Termine finden – Verarbeitung im Browser, ohne Reservierungsversand und ohne Automatisierung.</p>
+  <p><span id="modeBadge" class="badge">Keine Daten geladen</span></p>
+</header>
+<main>
+  <nav class="tabs" aria-label="Bereiche">
+    <button type="button" data-tab="search" class="active">Suche</button>
+    <button type="button" data-tab="calendar">Kalender</button>
+    <button type="button" data-tab="results">Ergebnisse</button>
+    <button type="button" data-tab="editor">Terminplan</button>
+    <button type="button" data-tab="reservation">Reservierung</button>
+  </nav>
+
+  <section id="tab-search">
+    <div class="panel">
+      <h2>1. Verfügbarkeiten laden</h2>
+      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Für aktuellere Daten kann in einer Copilot-Session eine neue Datei erzeugt und hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
+      <div class="actions">
+        <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
+        <button id="clearImports" type="button" class="ghost">Geladene Daten entfernen</button>
+        <button id="demoButton" type="button" class="secondary">Demo-Modus (synthetische Daten)</button>
+      </div>
+      <div id="status" class="notice ok" role="status" style="margin-top:12px">Noch keine Daten geladen. availability.json auswählen oder Demo starten.</div>
+      <ul id="sourceList" class="source-list"></ul>
+    </div>
+
+    <form id="searchForm">
+      <div class="panel form-panel">
+        <h2>2. Termin definieren</h2>
+        <p class="hint">Wann, wie lange und in welchen Räumen? Den Rest gibt es bei „Weitere Optionen“.</p>
+
+        <div class="section-block">
+          <h3><span class="step">1</span> Wann</h3>
+          <div class="field-row">
+            <div class="field"><label for="startDate">Von</label><input id="startDate" type="date" required></div>
+            <div class="field"><label for="endDate">Bis</label><input id="endDate" type="date" required></div>
+            <div class="field compact"><label for="intervalWeeks">Alle</label><div class="suffix"><input id="intervalWeeks" type="number" min="1" max="8" value="1"><span>Wochen</span></div></div>
+          </div>
+          <fieldset class="compact-fieldset">
+            <legend>Wochentage</legend>
+            <div id="weekdayChecks" class="chips"></div>
+            <p class="hint small">Mehrere Wochentage sind Alternativen: pro Intervall wird ein Termin empfohlen.</p>
+          </fieldset>
+        </div>
+
+        <div class="section-block">
+          <h3><span class="step">2</span> Zeit &amp; Dauer</h3>
+          <div class="field-row">
+            <div class="field compact"><label for="duration">Dauer</label><div class="suffix"><input id="duration" type="number" min="30" step="30" value="90"><span>Min.</span></div></div>
+            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" value="17:00"><span>–</span><input id="latestStart" type="time" value="20:00"></div></div>
+            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" value="18:00"></div>
+            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" value="22:00"></div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3><span class="step">3</span> Räume</h3>
+          <p class="hint small">Mehrere auswählbar. Nicht jeder Raum ist für jede Aktivität geeignet.</p>
+          <div id="facilityChecks" class="chips facility-chips"></div>
+        </div>
+
+        <details id="advancedOptions">
+          <summary>Weitere Optionen</summary>
+          <div class="section-block">
+            <h3>Feinjustierung</h3>
+            <div class="field-row">
+              <div class="field compact"><label for="occurrences">Anzahl Termine</label><input id="occurrences" type="number" min="1" max="104" placeholder="bis Enddatum"></div>
+              <div class="field compact"><label for="increment">Zeitraster</label><div class="suffix"><input id="increment" type="number" min="30" step="30" value="30"><span>Min.</span></div></div>
+              <div class="field compact"><label for="prep">Vorbereitung</label><div class="suffix"><input id="prep" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
+              <div class="field compact"><label for="cleanup">Abbau</label><div class="suffix"><input id="cleanup" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
+            </div>
+          </div>
+          <div class="section-block">
+            <h3>Harte Regeln</h3>
+            <p class="hint small">Eine harte Regel wird niemals aufgeweicht, um ein Ergebnis zu finden.</p>
+            <div class="chips">
+              <label class="check"><input type="checkbox" id="sameFacility"> Immer derselbe Raum</label>
+              <label class="check"><input type="checkbox" id="sameWeekday"> Immer derselbe Wochentag</label>
+              <label class="check"><input type="checkbox" id="sameStart"> Immer dieselbe Uhrzeit</label>
+              <label class="check"><input type="checkbox" id="requireFull" checked> 100 % Abdeckung</label>
+              <label class="check"><input type="checkbox" id="allowPartial"> „Teilweise belegt“ zulassen</label>
+            </div>
+            <p class="hint small">„Teilweise belegt“ gilt standardmäßig als belegt. Nur aktivieren, wenn teilweise belegte Zeiträume akzeptabel sind.</p>
+            <div class="field-row" style="margin-top:12px">
+              <div class="field compact"><label for="allowMissing">Max. fehlende Termine</label><input id="allowMissing" type="number" min="0" max="52" value="2"></div>
+              <div class="field grow"><label for="excludedDates">Auszuschließende Tage</label><input id="excludedDates" type="text" placeholder="2027-01-01, 2027-01-06"></div>
+            </div>
+          </div>
+        </details>
+
+        <div class="actions sticky-actions">
+          <button type="submit" class="primary">Suche starten</button>
+          <button type="button" id="resetForm" class="ghost">Zurücksetzen</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section id="tab-calendar" class="hidden">
+    <div class="panel">
+      <h2>Verfügbarkeits-Kalender</h2>
+      <p class="hint">Klicke auf einen Tag. Gleiche 30-Minuten-Status sind zu einem Balken zusammengefasst; darunter stehen die Zeiträume als Text. <strong>Ungeprüft</strong> bedeutet: Für dieses Fenster fehlen verlässliche Daten im Import – es wird nie als frei gewertet. Die <strong>Sammelansicht</strong> fasst alle Räume zusammen; die Raum-Zeilen zeigen die einzelnen Räume.</p>
+      <div class="calendar-controls">
+        <button type="button" id="calPrev" class="ghost" aria-label="Vorheriger Monat">‹</button>
+        <strong id="calMonthLabel">–</strong>
+        <button type="button" id="calNext" class="ghost" aria-label="Nächster Monat">›</button>
+        <label class="field compact" for="calFacility"><span>Raum</span><select id="calFacility"></select></label>
+        <button type="button" id="calToday" class="ghost">Heute</button>
+      </div>
+      <div class="calendar-legend">
+        <span><i class="swatch available"></i> bestätigt frei</span>
+        <span><i class="swatch occupied"></i> belegt</span>
+        <span><i class="swatch partial"></i> teilweise belegt</span>
+        <span><i class="swatch unknown"></i> ungeprüft</span>
+        <span><i class="swatch range"></i> Suchzeitraum</span>
+      </div>
+      <div id="calMonth" class="cal-month"><p class="empty">Keine Verfügbarkeiten geladen.</p></div>
+      <div id="calDetail" class="cal-detail"><p class="empty">Tag auswählen, um Zeitfenster zu prüfen.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-results" class="hidden">
+    <div class="panel">
+      <h2>Rangliste</h2>
+      <p class="hint">Grün = bestätigt frei, Rot = Konflikt, Grau = ungeprüft, Schraffur = ausgeschlossen.</p>
+      <div class="results-controls">
+        <label class="check"><input type="checkbox" id="filterFull"> Nur vollständige Vorschläge</label>
+        <label class="check"><input type="checkbox" id="filterNoHallChange"> Nur ohne Raumwechsel</label>
+        <label class="field" style="min-width:170px"><span>Max. Konflikte</span><input id="filterConflicts" type="number" min="0" value="99"></label>
+        <label class="field" style="min-width:190px"><span>Sortierung</span>
+          <select id="sortBy">
+            <option value="score">Eignung</option>
+            <option value="consistency">Konsistenz</option>
+            <option value="coverage">Abdeckung</option>
+            <option value="time">Wunschzeit</option>
+          </select>
+        </label>
+      </div>
+      <div id="resultsList"></div>
+      <h3 style="margin-top:22px">Vergleich (max. 3)</h3>
+      <div id="compareView" class="compare"><p class="empty">Keine Vorschläge zum Vergleich markiert.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-editor" class="hidden">
+    <div class="panel">
+      <h2>Terminplan bearbeiten</h2>
+      <p class="hint">Änderungen gelten nur für den ausgewählten Vorschlag. Die automatische ursprüngliche Reihenfolge bleibt im Vergleich sichtbar.</p>
+      <div id="editorContent"><p class="empty">Bitte zuerst einen Vorschlag auswählen.</p></div>
+      <div class="actions">
+        <button type="button" id="rerunButton" class="secondary">Erneut optimieren</button>
+        <button type="button" id="backToResults" class="ghost">Zurück zu den Ergebnissen</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-reservation" class="hidden">
+    <div class="panel">
+      <h2>Reservierungsübergabe</h2>
+      <div class="notice danger">
+        <strong>Es wird nie eine Reservierung abgesendet.</strong> Diese Anwendung stellt nur eine kopierbare Zusammenfassung bereit.
+        Es gibt keine Schaltfläche zum Absenden, und es werden keine weiterführenden Buchungsschritte aufgerufen.
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="bookingSummary">Zusammenfassung (zum Kopieren)</label>
+        <textarea id="bookingSummary" rows="14" readonly></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" id="copySummary" class="secondary">Zusammenfassung kopieren</button>
+
+      </div>
+      <p class="hint" id="bookingWarning" style="margin-top:12px"></p>
+    </div>
+  </section>
+</main>
+<footer>Verarbeitung im Browser · Keine Reservierungsanfragen werden gesendet · Verfügbarkeiten stammen aus availability.json oder dem gekennzeichneten Demo-Modus.</footer>
+<script>
+/*__SCRIPTS__*/
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+name: Update data and publish Pages
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Update annotations
+        run: node scripts/update-annotations.js
+
+      - name: Update availability
+        env:
+          FROM_MONTH: '2027-01'
+          TO_MONTH: '2027-12'
+          ROOM_IDS: '16,17,18,19,20,22'
+        run: node scripts/update-availability.js --from "$FROM_MONTH" --to "$TO_MONTH" --rooms "$ROOM_IDS"
+
+      - name: Build static site
+        run: node build.js
+
+      - name: Copy files for GitHub Pages
+        run: |
+          mkdir -p docs
+          cp index.html annotations.json availability.json docs/
+          touch docs/.nojekyll
+
+      - name: Commit refreshed data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add annotations.json availability.json index.html docs/
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "chore: refresh availability data"
+            git push
+          fi
