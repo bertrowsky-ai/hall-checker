@@ -28,6 +28,9 @@ jobs:
           ROOM_IDS: '16,17,18,19,20,22'
         run: node scripts/update-availability.js --from "$FROM_MONTH" --to "$TO_MONTH" --rooms "$ROOM_IDS"
 
+      - name: Test refreshed data and app
+        run: node --test test/scheduling.test.js
+
       - name: Build static site
         run: node build.js
 
