@@ -24,6 +24,13 @@
     status_OccupiedMainEvent: 'occupied'
   });
 
+  const STATUS_LABELS = Object.freeze({
+    available: 'frei',
+    occupied: 'belegt',
+    partially_occupied: 'teilweise',
+    unknown: 'ungeprüft'
+  });
+
   function decodeEntities(text) {
     const names = {
       amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
@@ -289,6 +296,69 @@
     };
   }
 
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || STATUS_LABELS.unknown;
+  }
+
+  function neighborAvailability(index, facilityId, date, startMinutes, durationMinutes, radiusSlots) {
+    const radius = Number.isFinite(radiusSlots) ? Math.max(0, Math.floor(radiusSlots)) : 4;
+    const first = Math.round((startMinutes - FIRST_SLOT_MINUTES) / SLOT_MINUTES);
+    const last = Math.max(first, Math.ceil((startMinutes + durationMinutes - FIRST_SLOT_MINUTES) / SLOT_MINUTES) - 1);
+    const row = index && index[facilityId] && index[facilityId][date];
+    const statusAt = i => (i >= 0 && i < SLOTS_PER_DAY && row && row[i]) ? row[i] : 'unknown';
+
+    const from = Math.max(0, first - radius);
+    const to = Math.min(SLOTS_PER_DAY - 1, last + radius);
+    const slots = [];
+    for (let i = from; i <= to; i++) {
+      slots.push({
+        index: i,
+        startMinutes: FIRST_SLOT_MINUTES + i * SLOT_MINUTES,
+        endMinutes: FIRST_SLOT_MINUTES + (i + 1) * SLOT_MINUTES,
+        status: statusAt(i),
+        selected: i >= first && i <= last
+      });
+    }
+
+    let before = null;
+    if (first - 1 >= 0) {
+      const status = statusAt(first - 1);
+      let start = first - 1;
+      while (start > 0 && statusAt(start - 1) === status) start -= 1;
+      before = {
+        status,
+        startIndex: start,
+        endIndex: first - 1,
+        startMinutes: FIRST_SLOT_MINUTES + start * SLOT_MINUTES,
+        endMinutes: FIRST_SLOT_MINUTES + first * SLOT_MINUTES
+      };
+    }
+
+    let after = null;
+    if (last + 1 < SLOTS_PER_DAY) {
+      const status = statusAt(last + 1);
+      let end = last + 1;
+      while (end < SLOTS_PER_DAY - 1 && statusAt(end + 1) === status) end += 1;
+      after = {
+        status,
+        startIndex: last + 1,
+        endIndex: end,
+        startMinutes: FIRST_SLOT_MINUTES + (last + 1) * SLOT_MINUTES,
+        endMinutes: FIRST_SLOT_MINUTES + (end + 1) * SLOT_MINUTES
+      };
+    }
+
+    return {
+      firstIndex: first,
+      lastIndex: last,
+      slots,
+      before,
+      after,
+      beforeLabel: before ? `${statusLabel(before.status)} bis ${dt.formatMinutes(before.endMinutes)}` : 'Tagesanfang',
+      afterLabel: after ? `${statusLabel(after.status)} ab ${dt.formatMinutes(after.startMinutes)}` : 'Tagesende'
+    };
+  }
+
   const NORMALIZED_STATUSES = new Set(['available', 'partially_occupied', 'occupied', 'unknown']);
 
   function normalizeJsonSlot(raw, fallback) {
@@ -383,6 +453,6 @@
   return {
     SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
     parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
-    evaluateInterval, statusFromGerman, parseTitleEntries, displayStatus
+    evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries, displayStatus
   };
 });

@@ -114,6 +114,18 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { font-size: 12px; text-transform: uppercase; color: var(--muted); }
 .row-edited { background: #eef4fb; }
+.neighbor-view { min-width: 230px; max-width: 290px; }
+.neighbor-view > small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+.neighbor-bar { display: flex; gap: 1px; height: 10px; border-radius: 5px; overflow: hidden; background: #e5e9ed; }
+.neighbor-bar i { flex: 1 1 0; display: block; height: 100%; }
+.neighbor-bar i.available { background: var(--green); }
+.neighbor-bar i.occupied { background: var(--red); }
+.neighbor-bar i.partial { background: var(--amber); }
+.neighbor-bar i.unknown { background: #d4dbe2; }
+.neighbor-bar i.selected { box-shadow: inset 0 0 0 2px var(--ink); }
+.neighbor-labels { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.neighbor-labels b { color: var(--ink); font-weight: 700; }
+.compact-hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .source-list { list-style: none; padding: 0; margin: 10px 0 0; }
 .source-list li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .empty { color: var(--muted); padding: 18px 0; }
@@ -590,6 +602,13 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
     status_OccupiedMainEvent: 'occupied'
   });
 
+  const STATUS_LABELS = Object.freeze({
+    available: 'frei',
+    occupied: 'belegt',
+    partially_occupied: 'teilweise',
+    unknown: 'ungeprüft'
+  });
+
   function decodeEntities(text) {
     const names = {
       amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
@@ -855,6 +874,69 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
     };
   }
 
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || STATUS_LABELS.unknown;
+  }
+
+  function neighborAvailability(index, facilityId, date, startMinutes, durationMinutes, radiusSlots) {
+    const radius = Number.isFinite(radiusSlots) ? Math.max(0, Math.floor(radiusSlots)) : 4;
+    const first = Math.round((startMinutes - FIRST_SLOT_MINUTES) / SLOT_MINUTES);
+    const last = Math.max(first, Math.ceil((startMinutes + durationMinutes - FIRST_SLOT_MINUTES) / SLOT_MINUTES) - 1);
+    const row = index && index[facilityId] && index[facilityId][date];
+    const statusAt = i => (i >= 0 && i < SLOTS_PER_DAY && row && row[i]) ? row[i] : 'unknown';
+
+    const from = Math.max(0, first - radius);
+    const to = Math.min(SLOTS_PER_DAY - 1, last + radius);
+    const slots = [];
+    for (let i = from; i <= to; i++) {
+      slots.push({
+        index: i,
+        startMinutes: FIRST_SLOT_MINUTES + i * SLOT_MINUTES,
+        endMinutes: FIRST_SLOT_MINUTES + (i + 1) * SLOT_MINUTES,
+        status: statusAt(i),
+        selected: i >= first && i <= last
+      });
+    }
+
+    let before = null;
+    if (first - 1 >= 0) {
+      const status = statusAt(first - 1);
+      let start = first - 1;
+      while (start > 0 && statusAt(start - 1) === status) start -= 1;
+      before = {
+        status,
+        startIndex: start,
+        endIndex: first - 1,
+        startMinutes: FIRST_SLOT_MINUTES + start * SLOT_MINUTES,
+        endMinutes: FIRST_SLOT_MINUTES + first * SLOT_MINUTES
+      };
+    }
+
+    let after = null;
+    if (last + 1 < SLOTS_PER_DAY) {
+      const status = statusAt(last + 1);
+      let end = last + 1;
+      while (end < SLOTS_PER_DAY - 1 && statusAt(end + 1) === status) end += 1;
+      after = {
+        status,
+        startIndex: last + 1,
+        endIndex: end,
+        startMinutes: FIRST_SLOT_MINUTES + (last + 1) * SLOT_MINUTES,
+        endMinutes: FIRST_SLOT_MINUTES + (end + 1) * SLOT_MINUTES
+      };
+    }
+
+    return {
+      firstIndex: first,
+      lastIndex: last,
+      slots,
+      before,
+      after,
+      beforeLabel: before ? `${statusLabel(before.status)} bis ${dt.formatMinutes(before.endMinutes)}` : 'Tagesanfang',
+      afterLabel: after ? `${statusLabel(after.status)} ab ${dt.formatMinutes(after.startMinutes)}` : 'Tagesende'
+    };
+  }
+
   const NORMALIZED_STATUSES = new Set(['available', 'partially_occupied', 'occupied', 'unknown']);
 
   function normalizeJsonSlot(raw, fallback) {
@@ -949,7 +1031,7 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
   return {
     SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
     parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
-    evaluateInterval, statusFromGerman, parseTitleEntries, displayStatus
+    evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries, displayStatus
   };
 });
 
@@ -2484,6 +2566,30 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
     }).join('');
   }
 
+  function neighborAvailabilityHtml(appointment) {
+    const ctx = H.neighborAvailability(
+      state.index,
+      appointment.facilityId,
+      appointment.date,
+      appointment.startMinutes,
+      state.config.durationMinutes,
+      4
+    );
+    const cells = ctx.slots.map(slot => {
+      const cls = H.displayStatus(slot.status);
+      const title = `${H.formatMinutes(slot.startMinutes)}–${H.formatMinutes(slot.endMinutes)}: ${H.statusLabel(slot.status)}${slot.selected ? ' · gewählter Termin' : ''}`;
+      return `<i class="${cls}${slot.selected ? ' selected' : ''}" title="${escapeHtml(title)}"></i>`;
+    }).join('');
+    return `<div class="neighbor-view">
+      <small>${escapeHtml(H.facilityName(appointment.facilityId))}</small>
+      <div class="neighbor-bar">${cells}</div>
+      <div class="neighbor-labels">
+        <span>davor: <b>${escapeHtml(ctx.beforeLabel)}</b></span>
+        <span>danach: <b>${escapeHtml(ctx.afterLabel)}</b></span>
+      </div>
+    </div>`;
+  }
+
   function applyAlternative(appointment, option) {
     appointment.date = option.date;
     appointment.weekday = H.weekdayIndex(option.date);
@@ -2503,7 +2609,7 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
     const s = state.edited;
     const original = state.result.schedules.find(x => x.id === s.id) || { appointments: [] };
     let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Intervall. Die Auswahl zeigt bestätigt freie Alternativen im selben Intervall.</p>`;
-    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
+    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Umgebung</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
     for (let i = 0; i < s.appointments.length; i++) {
       const a = s.appointments[i];
       const originalAppt = original.appointments.find(o => o.intervalIndex === a.intervalIndex || o.date === a.date);
@@ -2516,6 +2622,7 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
         <td>${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
         <td><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
         <td><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
+        <td>${neighborAvailabilityHtml(a)}</td>
         <td>${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
         <td><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
       </tr>`;
@@ -2526,9 +2633,11 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
       html += `<tr><td>${(skip.intervalIndex ?? i) + 1}</td>
         <td><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
         <td><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
+        <td></td>
         <td>Nicht enthalten: ${skip.reason}</td><td><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
     }
     html += '</tbody></table>';
+    html += '<p class="compact-hint">Umgebung: 2 Std. vorher und nachher in 30-Minuten-Schritten. Grün = frei, Rot = belegt, Gelb = teilweise belegt, Grau = ungeprüft. Der dunkel umrandete Abschnitt ist der gewählte Termin.</p>';
     if (s.metrics.conflicts || s.metrics.unknown) {
       html += '<div class="notice danger" style="margin-top:12px">Einige Termine sind nicht bestätigt verfügbar. Sie werden in der Zusammenfassung als Konflikt bzw. ungeprüft gekennzeichnet.</div>';
     }

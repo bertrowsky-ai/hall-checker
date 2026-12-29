@@ -917,6 +917,30 @@
     }).join('');
   }
 
+  function neighborAvailabilityHtml(appointment) {
+    const ctx = H.neighborAvailability(
+      state.index,
+      appointment.facilityId,
+      appointment.date,
+      appointment.startMinutes,
+      state.config.durationMinutes,
+      4
+    );
+    const cells = ctx.slots.map(slot => {
+      const cls = H.displayStatus(slot.status);
+      const title = `${H.formatMinutes(slot.startMinutes)}–${H.formatMinutes(slot.endMinutes)}: ${H.statusLabel(slot.status)}${slot.selected ? ' · gewählter Termin' : ''}`;
+      return `<i class="${cls}${slot.selected ? ' selected' : ''}" title="${escapeHtml(title)}"></i>`;
+    }).join('');
+    return `<div class="neighbor-view">
+      <small>${escapeHtml(H.facilityName(appointment.facilityId))}</small>
+      <div class="neighbor-bar">${cells}</div>
+      <div class="neighbor-labels">
+        <span>davor: <b>${escapeHtml(ctx.beforeLabel)}</b></span>
+        <span>danach: <b>${escapeHtml(ctx.afterLabel)}</b></span>
+      </div>
+    </div>`;
+  }
+
   function applyAlternative(appointment, option) {
     appointment.date = option.date;
     appointment.weekday = H.weekdayIndex(option.date);
@@ -936,7 +960,7 @@
     const s = state.edited;
     const original = state.result.schedules.find(x => x.id === s.id) || { appointments: [] };
     let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Intervall. Die Auswahl zeigt bestätigt freie Alternativen im selben Intervall.</p>`;
-    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
+    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Umgebung</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
     for (let i = 0; i < s.appointments.length; i++) {
       const a = s.appointments[i];
       const originalAppt = original.appointments.find(o => o.intervalIndex === a.intervalIndex || o.date === a.date);
@@ -949,6 +973,7 @@
         <td>${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
         <td><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
         <td><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
+        <td>${neighborAvailabilityHtml(a)}</td>
         <td>${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
         <td><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
       </tr>`;
@@ -959,9 +984,11 @@
       html += `<tr><td>${(skip.intervalIndex ?? i) + 1}</td>
         <td><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
         <td><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
+        <td></td>
         <td>Nicht enthalten: ${skip.reason}</td><td><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
     }
     html += '</tbody></table>';
+    html += '<p class="compact-hint">Umgebung: 2 Std. vorher und nachher in 30-Minuten-Schritten. Grün = frei, Rot = belegt, Gelb = teilweise belegt, Grau = ungeprüft. Der dunkel umrandete Abschnitt ist der gewählte Termin.</p>';
     if (s.metrics.conflicts || s.metrics.unknown) {
       html += '<div class="notice danger" style="margin-top:12px">Einige Termine sind nicht bestätigt verfügbar. Sie werden in der Zusammenfassung als Konflikt bzw. ungeprüft gekennzeichnet.</div>';
     }

@@ -458,3 +458,31 @@ test('room labels can be parsed from a saved calendar page', () => {
   assert.equal(labels['19'], 'Kletterwand');
   assert.ok(Object.keys(labels).length >= 6);
 });
+
+test('neighbor availability describes slots directly before and after an appointment', () => {
+  const date = '2026-01-06';
+  const idx = makeIndex(['16'], [date], (_fid, _date, i) => {
+    if (i >= 20 && i <= 23) return 'available';
+    return 'occupied';
+  });
+  const ctx = av.neighborAvailability(idx, '16', date, 17 * 60, 90, 4);
+  assert.equal(ctx.firstIndex, 20);
+  assert.equal(ctx.lastIndex, 22);
+  assert.equal(ctx.beforeLabel, 'belegt bis 17:00');
+  assert.equal(ctx.afterLabel, 'frei ab 18:30');
+  assert.deepEqual(ctx.slots.filter(s => s.selected).map(s => s.index), [20, 21, 22]);
+  assert.equal(ctx.slots.find(s => s.index === 19).status, 'occupied');
+  assert.equal(ctx.slots.find(s => s.index === 23).status, 'available');
+
+  idx['16'][date][23] = 'unknown';
+  assert.equal(av.neighborAvailability(idx, '16', date, 17 * 60, 90, 4).afterLabel, 'ungeprüft ab 18:30');
+});
+
+test('neighbor availability handles the start of the day', () => {
+  const date = '2026-01-06';
+  const idx = makeIndex(['16'], [date], () => 'occupied');
+  const ctx = av.neighborAvailability(idx, '16', date, 7 * 60, 60, 2);
+  assert.equal(ctx.beforeLabel, 'Tagesanfang');
+  assert.equal(ctx.firstIndex, 0);
+  assert.ok(ctx.slots.every(s => s.index >= 0 && s.index < av.SLOTS_PER_DAY));
+});
