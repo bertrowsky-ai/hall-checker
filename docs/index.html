@@ -6,225 +6,394 @@
   <title>Termin-Finder – wiederkehrende Termine</title>
   <style>
 :root {
-  --bg: #f5f7fa;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --ink: #17202a;
-  --muted: #5c6b7a;
-  --border: #d8e0e8;
-  --accent: #0b6e4f;
-  --accent-ink: #ffffff;
-  --green: #1f9d55;
-  --red: #c0392b;
-  --amber: #b7791f;
-  --gray: #8a97a3;
-  --shadow: 0 2px 10px rgba(20, 40, 60, .08);
-  --radius: 10px;
+  --text: #152033;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --brand: #2563eb;
+  --brand-soft: #eef2ff;
+  --available: #16a34a;
+  --occupied: #dc2626;
+  --partial: #f59e0b;
+  --unknown: #9ca3af;
+  --danger: #b42318;
+  --warn: #b54708;
+  --ok: #027a48;
+  --radius: 14px;
 }
 
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--ink);
-  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
-header {
-  background: linear-gradient(120deg, #0b6e4f, #125a73);
-  color: #fff;
-  padding: 22px 28px;
-}
-header h1 { margin: 0 0 4px; font-size: 24px; }
-header p { margin: 0; opacity: .9; }
-.badge {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: rgba(255,255,255,.18);
-  border: 1px solid rgba(255,255,255,.35);
-}
-.badge.demo { background: #b7791f; border-color: #b7791f; }
-main { max-width: 1200px; margin: 24px auto; padding: 0 20px 60px; }
-nav.tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
-nav.tabs button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  padding: 9px 16px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--muted);
-}
-nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; margin-bottom: 18px; }
-.panel h2 { margin: 0 0 6px; font-size: 19px; }
-.panel > p.hint { margin: 0 0 18px; color: var(--muted); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
-.field { display: flex; flex-direction: column; gap: 5px; }
-.field label, fieldset legend { font-weight: 600; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-input[type="date"], input[type="number"], input[type="time"], select, textarea {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-}
-input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid #3aa57b; outline-offset: 1px; }
-fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 0; }
-fieldset legend { padding: 0 6px; }
-.checks { display: flex; flex-wrap: wrap; gap: 8px 14px; }
-.check { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-button.primary, button.secondary, button.ghost {
-  border-radius: 7px;
-  padding: 9px 15px;
-  cursor: pointer;
-  font-weight: 600;
-  border: 1px solid transparent;
-}
-button.primary { background: var(--accent); color: #fff; }
-button.secondary { background: #e8f2ed; color: var(--accent); border-color: #bcd9cc; }
-button.ghost { background: transparent; color: var(--muted); border-color: var(--border); }
-button:disabled { opacity: .5; cursor: not-allowed; }
-.notice { border-left: 4px solid var(--amber); background: #fff8e8; padding: 10px 14px; border-radius: 6px; color: #6b5015; }
-.notice.danger { border-color: var(--red); background: #fdecea; color: #7b241c; }
-.notice.ok { border-color: var(--green); background: #eaf7ef; color: #145b34; }
-.results-controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
-.result-card { border: 1px solid var(--border); border-radius: 9px; padding: 16px; margin-bottom: 12px; cursor: pointer; }
-.result-card:hover { border-color: var(--accent); }
-.result-card.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-.result-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
-.result-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 16px; margin: 10px 0 6px; font-size: 13px; }
-.result-summary b { color: var(--muted); font-weight: 600; margin-right: 4px; }
-.score { font-size: 22px; font-weight: 800; color: var(--accent); }
-.metrics { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
-.metric { background: #f1f5f8; padding: 4px 9px; border-radius: 6px; font-size: 13px; }
-.explain { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
-.timeline { display: flex; gap: 4px; flex-wrap: wrap; }
-.dot { width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(0,0,0,.12); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 10px; font-weight: 700; color: #111; }
-.dot.available { background: var(--green); }
-.dot.conflict { background: var(--red); }
-.dot.unknown { background: var(--gray); }
-.dot.excluded { background: repeating-linear-gradient(45deg, #ddd, #ddd 3px, #fff 3px, #fff 6px); }
-.dot.edited { outline: 2px solid #2c6fbb; outline-offset: 1px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { font-size: 12px; text-transform: uppercase; color: var(--muted); }
-.row-edited { background: #eef4fb; }
-.neighbor-view { min-width: 230px; max-width: 290px; }
-.neighbor-view > small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
-.neighbor-bar { display: flex; gap: 1px; height: 10px; border-radius: 5px; overflow: hidden; background: #e5e9ed; }
-.neighbor-bar i { flex: 1 1 0; display: block; height: 100%; }
-.neighbor-bar i.available { background: var(--green); }
-.neighbor-bar i.occupied { background: var(--red); }
-.neighbor-bar i.partial { background: var(--amber); }
-.neighbor-bar i.unknown { background: #d4dbe2; }
-.neighbor-bar i.selected { box-shadow: inset 0 0 0 2px var(--ink); }
-.neighbor-labels { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 11px; color: var(--muted); }
-.neighbor-labels b { color: var(--ink); font-weight: 700; }
-.compact-hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
-.source-list { list-style: none; padding: 0; margin: 10px 0 0; }
-.source-list li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
-.empty { color: var(--muted); padding: 18px 0; }
-.hidden { display: none !important; }
-.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }
-/* Search form */
-.form-panel { padding-bottom: 18px; }
-.section-block { padding: 16px 0; border-top: 1px solid var(--border); }
-.section-block:first-of-type { border-top: 0; padding-top: 4px; }
-.section-block h3 { margin: 0 0 10px; font-size: 15px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-.step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e8f2ed; color: var(--accent); font-size: 12px; font-weight: 700; }
-.field-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.field-row .field { flex: 1 1 150px; min-width: 130px; }
-.field-row .field.compact { flex: 0 1 150px; }
-.field-row .field.grow { flex: 2 1 260px; }
-.field label, .field span { font-size: 12px; }
-.suffix, .range { display: flex; align-items: center; gap: 6px; }
-.suffix input { flex: 1 1 60px; min-width: 60px; }
-.suffix span, .range span { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.range input { min-width: 0; flex: 1 1 90px; }
-.compact-fieldset { margin-top: 12px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips .check {
-  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; background: #fff;
-  font-size: 13px; cursor: pointer; transition: border-color .12s, background .12s;
-}
-.chips .check:has(input:checked) { border-color: var(--accent); background: #e8f2ed; color: var(--accent); font-weight: 600; }
-.facility-chips .check { border-radius: 8px; }
-details { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
-details summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px; }
-details[open] summary { color: var(--accent); margin-bottom: 6px; }
-.sticky-actions { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 4px; }
-.hint.small { font-size: 12px; margin-bottom: 8px; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+a { color: var(--brand); }
 
-/* Availability calendar */
-.calendar-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.calendar-controls #calMonthLabel { min-width: 150px; font-size: 17px; }
-.calendar-controls button.ghost { padding: 5px 11px; font-size: 18px; line-height: 1; }
-.calendar-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-.calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,.12); }
-.swatch.available { background: var(--green); }
-.swatch.occupied { background: var(--red); }
-.swatch.partial { background: var(--amber); }
-.swatch.unknown { background: var(--gray); }
-.swatch.range { background: transparent; border: 2px solid #2c6fbb; }
-.cal-weekdays, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.cal-weekdays { margin-bottom: 6px; }
-.cal-weekdays div { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
-.cal-week { margin-bottom: 6px; }
-.cal-cell {
-  min-height: 66px; border: 1px solid var(--border); border-radius: 7px; padding: 6px;
-  background: #fff; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 22px 20px 18px;
 }
-.cal-cell.empty-day { background: #f8fafc; cursor: default; border-style: dashed; }
-.cal-cell.no-data { opacity: .65; }
-.cal-cell.in-range { border-color: #2c6fbb; box-shadow: inset 0 0 0 1px #2c6fbb; }
-.cal-cell.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cal-cell .day-num { font-weight: 700; font-size: 13px; }
-.cal-cell .day-count { font-size: 11px; color: var(--muted); }
-.day-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #e5e9ed; }
+header > * { max-width: 1140px; margin-left: auto; margin-right: auto; }
+header h1 { margin: 0; font-size: 27px; letter-spacing: -0.02em; }
+header p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+.badge, .mode-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 600;
+}
+.badge.demo { background: #fef3c7; color: #92400e; }
+main, footer { max-width: 1180px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+main { padding-top: 18px; }
+footer { padding-top: 12px; padding-bottom: 28px; color: var(--muted); font-size: 12px; }
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 5px;
+  margin-bottom: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 9px 15px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tabs button:hover { color: var(--text); background: #f2f4f7; }
+.tabs button.active { background: var(--brand); color: #fff; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.panel h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.01em; }
+.panel h3 { margin: 0 0 10px; font-size: 14px; }
+.hint { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.hint.small, .compact-hint { font-size: 12px; }
+code { background: #f2f4f7; border-radius: 5px; padding: 1px 5px; font-size: 12px; }
+.hidden { display: none !important; }
+
+.section-block { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.step {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+}
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end; }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field.compact { max-width: 220px; }
+.field.grow { grid-column: span 2; }
+.field label, .field > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.field input, .field select, .field textarea, textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  padding: 9px 11px;
+  background: #fff;
+  color: var(--text);
+  outline: none;
+}
+.field input:focus, .field select:focus, textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.range, .suffix { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.range > span { color: var(--muted); }
+.suffix span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+input[type="time"], input[type="date"] { min-width: 0; }
+textarea { resize: vertical; }
+
+.compact-fieldset { border: 0; margin: 12px 0 0; padding: 0; }
+.compact-fieldset legend { color: var(--muted); font-size: 12px; font-weight: 600; margin-bottom: 7px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.check input { accent-color: var(--brand); }
+.check:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.facility-chips .check { border-radius: 8px; }
+.form-panel { padding-bottom: 18px; }
+details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; color: var(--brand); font-size: 13px; font-weight: 600; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.sticky-actions { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+button, .btn-file {
+  border-radius: 10px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  background: #f2f4f7;
+  color: var(--text);
+}
+button:hover, .btn-file:hover { filter: brightness(0.97); }
+.primary { background: var(--brand); color: #fff; }
+.secondary { background: #fff; border-color: #b9c4d4; color: var(--brand); }
+.ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+input[type="file"] { font-size: 12px; max-width: 100%; }
+
+.notice { border-left: 3px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; background: #f9fafb; }
+.notice.ok { border-color: var(--ok); background: #ecfdf3; color: var(--ok); }
+.notice.warn { border-color: var(--warn); background: #fffaeb; color: var(--warn); }
+.notice.danger { border-color: var(--danger); background: #fef3f2; color: var(--danger); }
+.source-list { margin: 12px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+.source-list li { padding: 3px 0; }
+.offline-banner { background: #fffaeb; color: var(--warn); padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 12px; }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+
+.results-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 14px 0; }
+.results-controls .field { min-width: 170px; }
+.result-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+  background: #fff;
+}
+.result-card.selected { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12); }
+.result-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.score { background: var(--brand-soft); color: #3730a3; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.result-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.metrics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.metric { background: #f2f4f7; border-radius: 999px; padding: 4px 9px; font-size: 11px; color: #475467; }
+.explain { margin-top: 10px; color: var(--muted); font-size: 12px; }
+.timeline { display: grid; gap: 5px; margin-top: 12px; }
+.timeline-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: center; }
+.timeline-label { color: var(--muted); font-size: 11px; }
+.dots { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 2px; }
+.dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 3px; cursor: pointer; background: var(--unknown); }
+.dot.skip { background: repeating-linear-gradient(45deg, #e5e7eb 0 2px, #fff 2px 4px); border: 1px solid var(--line); }
+.timeline-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+.compare { display: grid; gap: 10px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+tr.row-edited { background: #fffbeb; }
+#editorContent select { width: 100%; min-width: 130px; }
+.editor-actions { margin-top: 14px; }
+
+.available { background: var(--available); }
+.occupied { background: var(--occupied); }
+.partial { background: var(--partial); }
+.unknown { background: var(--unknown); }
+.calendar-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+.calendar-controls button { min-width: 38px; }
+.calendar-controls .field { min-width: 150px; }
+.calendar-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
+.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.swatch.range { background: transparent; border: 2px solid var(--brand); }
+.cal-month { display: block; }
+.cal-weekdays, .cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.cal-weekdays div {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 72px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cal-cell.empty-day { background: #f8fafc; border-style: dashed; cursor: default; }
+.cal-cell.no-data { opacity: 0.65; }
+.cal-cell.in-range { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.cal-cell.selected { outline: 2px solid var(--brand); outline-offset: 1px; }
+.cal-cell .day-num { font-size: 12px; font-weight: 700; }
+.cal-cell .day-count { color: var(--muted); font-size: 10px; }
+.day-bar {
+  display: flex;
+  height: 5px;
+  margin-top: auto;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
 .day-bar i { display: block; height: 100%; }
-.day-bar .available { background: var(--green); }
-.day-bar .occupied { background: var(--red); }
-.day-bar .partial { background: var(--amber); }
-.day-bar .unknown { background: #d4dbe2; }
-.cal-detail { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 14px; overflow-x: auto; }
+.cal-detail { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); overflow-x: auto; }
 .cal-detail h3 { margin: 0 0 6px; font-size: 15px; }
-.detail-summary { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-.hour-grid { display: grid; grid-template-columns: 170px repeat(33, minmax(18px, 1fr)); gap: 2px; align-items: center; min-width: 940px; }
-.hour-grid .hour-head { font-size: 10px; color: var(--muted); text-align: center; }
-.hour-grid .row-label { font-size: 12px; font-weight: 600; padding-right: 6px; }
-.hour-cell { height: 24px; border-radius: 4px; border: 1px solid rgba(0,0,0,.1); cursor: help; }
-.hour-cell.available { background: var(--green); }
-.hour-cell.occupied { background: var(--red); }
-.hour-cell.partial { background: var(--amber); }
-.hour-cell.unknown { background: #d4dbe2; }
-.hour-cell.no-data { background: repeating-linear-gradient(45deg, #f1f3f5, #f1f3f5 3px, #fff 3px, #fff 6px); }
-.hour-cell.segment { display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-size: 10px; font-weight: 600; }
+.detail-summary { margin-bottom: 10px; color: var(--muted); font-size: 12px; }
+.hour-grid {
+  display: grid;
+  grid-template-columns: 120px repeat(33, minmax(18px, 1fr));
+  gap: 2px;
+  align-items: center;
+  min-width: 760px;
+}
+.hour-head { color: var(--muted); font-size: 10px; text-align: center; }
+.row-label { padding-right: 6px; font-size: 12px; font-weight: 600; }
+.hour-cell {
+  height: 24px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  cursor: help;
+}
+.hour-cell.segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+}
 .hour-cell.segment.available, .hour-cell.segment.occupied, .hour-cell.segment.no-data { color: #fff; }
 .hour-cell.segment.partial, .hour-cell.segment.unknown { color: #1f2937; }
-.range-summary { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 8px; }
-.range-row { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 12px; }
-.range-label { min-width: 170px; font-weight: 600; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.hour-cell.no-data {
+  background: repeating-linear-gradient(45deg, #f1f3f5 0 3px, #fff 3px 6px);
+}
+.range-summary { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
+.range-row { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 12px; }
+.range-label { min-width: 120px; font-weight: 600; }
 .chip { padding: 2px 7px; border-radius: 10px; background: #eef1f4; color: #1f2937; }
 .chip.available { background: #dcfce7; }
 .chip.occupied { background: #fee2e2; }
-.chip.partial { background: #fff1cf; }
-.chip.unknown { background: #e5e9ed; }
+.chip.partial { background: #fef3c7; }
+.chip.unknown, .chip.no-data { background: #e5e7eb; }
 
-@media (max-width: 700px) {
-  header { padding: 18px; }
-  .panel { padding: 16px; }
-  table { font-size: 12px; }
-  .field-row .field, .field-row .field.compact, .field-row .field.grow { flex: 1 1 100%; }
-  .cal-cell { min-height: 56px; padding: 4px; }
-  .cal-weekdays, .cal-week { gap: 3px; }
+.neighbor-view { min-width: 210px; }
+.neighbor-view small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.neighbor-bar { display: flex; gap: 2px; }
+.neighbor-bar i { flex: 1; height: 12px; border-radius: 3px; background: var(--unknown); }
+.neighbor-bar i.selected { outline: 2px solid var(--text); outline-offset: 1px; }
+.neighbor-labels { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.neighbor-labels b { color: var(--text); font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 760px) {
+  header, main, footer { padding-left: 14px; padding-right: 14px; }
+  header { padding-top: 16px; padding-bottom: 14px; }
+  header h1 { font-size: 23px; }
+  header p { font-size: 12px; }
+  .tabs { border-radius: 12px; }
+  .tabs button { padding: 8px 12px; font-size: 12px; }
+  .panel { padding: 16px; border-radius: 12px; }
+  .panel h2 { font-size: 17px; }
+  .field-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .field.compact { max-width: none; }
+  .field.grow { grid-column: 1 / -1; }
+  .range { flex-wrap: wrap; }
+  .range input { width: 100%; }
+  .results-controls .field { min-width: 0; flex: 1 1 140px; }
+  .timeline-row { grid-template-columns: 88px minmax(0, 1fr); }
+  .cal-weekdays, .cal-week { gap: 4px; }
+  .cal-cell { min-height: 58px; padding: 5px; border-radius: 8px; }
+  .cal-cell .day-num { font-size: 11px; }
+  .cal-cell .day-count { font-size: 9px; }
+  .day-bar { height: 3px; margin-top: 4px; }
+  .neighbor-view { min-width: 0; }
+  .neighbor-labels { flex-direction: column; gap: 2px; }
+
+  #editorContent table, #editorContent thead, #editorContent tbody,
+  #editorContent tr, #editorContent td { display: block; width: 100%; }
+  #editorContent thead { display: none; }
+  #editorContent tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  #editorContent tr.row-edited { background: #fffbeb; }
+  #editorContent td {
+    border: 0;
+    padding: 6px 0;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+  #editorContent td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding-top: 4px;
+  }
+  #editorContent td:empty { display: none; }
+  #editorContent select { min-width: 0; }
+}
+
+@media (max-width: 480px) {
+  .field-row { grid-template-columns: 1fr; }
+  .chips { gap: 6px; }
+  .check { padding: 7px 10px; font-size: 12px; }
+  .actions { align-items: stretch; }
+  .actions button, .actions input[type="file"] { width: 100%; }
+  .result-head { align-items: flex-start; }
+  .score { font-size: 11px; }
+  .result-summary { gap: 4px 12px; }
+  .calendar-legend { gap: 8px; }
+  .calendar-controls .field { flex: 1 1 100%; }
+  .timeline-row { grid-template-columns: 72px minmax(0, 1fr); }
 }
 
   </style>
@@ -247,7 +416,7 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
   <section id="tab-search">
     <div class="panel">
       <h2>1. Verfügbarkeiten laden</h2>
-      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Für aktuellere Daten kann in einer Copilot-Session eine neue Datei erzeugt und hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
+      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Aktuellere Daten können hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
       <div class="actions">
         <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
         <button id="clearImports" type="button" class="ghost">Geladene Daten entfernen</button>
@@ -280,9 +449,9 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
           <h3><span class="step">2</span> Zeit &amp; Dauer</h3>
           <div class="field-row">
             <div class="field compact"><label for="duration">Dauer</label><div class="suffix"><input id="duration" type="number" min="30" step="30" value="90"><span>Min.</span></div></div>
-            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" value="17:00"><span>–</span><input id="latestStart" type="time" value="20:00"></div></div>
-            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" value="18:00"></div>
-            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" value="22:00"></div>
+            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" step="1800" value="17:00"><span>–</span><input id="latestStart" type="time" step="1800" value="20:00"></div></div>
+            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" step="1800" value="18:00"></div>
+            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" step="1800" value="22:00"></div>
           </div>
         </div>
 
@@ -299,8 +468,8 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
             <div class="field-row">
               <div class="field compact"><label for="occurrences">Anzahl Termine</label><input id="occurrences" type="number" min="1" max="104" placeholder="bis Enddatum"></div>
               <div class="field compact"><label for="increment">Zeitraster</label><div class="suffix"><input id="increment" type="number" min="30" step="30" value="30"><span>Min.</span></div></div>
-              <div class="field compact"><label for="prep">Vorbereitung</label><div class="suffix"><input id="prep" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
-              <div class="field compact"><label for="cleanup">Abbau</label><div class="suffix"><input id="cleanup" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
+              <div class="field compact"><label for="prep">Vorbereitung</label><div class="suffix"><input id="prep" type="number" min="0" step="30" value="0"><span>Min.</span></div></div>
+              <div class="field compact"><label for="cleanup">Abbau</label><div class="suffix"><input id="cleanup" type="number" min="0" step="30" value="0"><span>Min.</span></div></div>
             </div>
           </div>
           <div class="section-block">
@@ -332,7 +501,7 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
   <section id="tab-calendar" class="hidden">
     <div class="panel">
       <h2>Verfügbarkeits-Kalender</h2>
-      <p class="hint">Klicke auf einen Tag. Gleiche 30-Minuten-Status sind zu einem Balken zusammengefasst; darunter stehen die Zeiträume als Text. <strong>Ungeprüft</strong> bedeutet: Für dieses Fenster fehlen verlässliche Daten im Import – es wird nie als frei gewertet. Die <strong>Sammelansicht</strong> fasst alle Räume zusammen; die Raum-Zeilen zeigen die einzelnen Räume.</p>
+      <p class="hint">Klick auf einen Tag: 30-Minuten-Status als Balken und als Text. <strong>Ungeprüft</strong> heißt: keine verlässlichen Daten – nie als frei. <strong>Sammelansicht</strong> = alle Räume, Zeilen = einzelne Räume.</p>
       <div class="calendar-controls">
         <button type="button" id="calPrev" class="ghost" aria-label="Vorheriger Monat">‹</button>
         <strong id="calMonthLabel">–</strong>
@@ -378,7 +547,7 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
   <section id="tab-editor" class="hidden">
     <div class="panel">
       <h2>Terminplan bearbeiten</h2>
-      <p class="hint">Änderungen gelten nur für den ausgewählten Vorschlag. Die automatische ursprüngliche Reihenfolge bleibt im Vergleich sichtbar.</p>
+      <p class="hint">Änderungen gelten nur für den ausgewählten Vorschlag; der Vergleich bleibt unverändert.</p>
       <div id="editorContent"><p class="empty">Bitte zuerst einen Vorschlag auswählen.</p></div>
       <div class="actions">
         <button type="button" id="rerunButton" class="secondary">Erneut optimieren</button>
@@ -677,6 +846,40 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
     if (value === 'partially_occupied' || value === 'partial') return 'partial';
     if (value === 'available' || value === 'occupied') return value;
     return 'unknown';
+  }
+
+  function expandCompactImport(entry, data) {
+    const dates = Array.isArray(entry.dates) ? entry.dates.map(String) : [];
+    const ids = (Array.isArray(entry.facilityIds) ? entry.facilityIds
+      : Array.isArray(data.facilityIds) ? data.facilityIds : []).map(String);
+    const codes = (data && data.codes) || {
+      a: 'available', o: 'occupied', p: 'partially_occupied', u: 'unknown'
+    };
+    const rows = Array.isArray(entry.rows) ? entry.rows : [];
+    const source = (entry && entry.source) || 'Kalenderimport';
+    const warnings = Array.isArray(entry.warnings) ? entry.warnings.map(String) : [];
+    const slots = [];
+    const expected = ids.length * dates.length;
+
+    if (rows.length !== expected) {
+      warnings.push(`${source}: erwartete ${expected} Statuszeilen, gefunden ${rows.length}.`);
+    }
+
+    ids.forEach((facilityId, fi) => {
+      dates.forEach((date, di) => {
+        const row = rows[fi * dates.length + di];
+        if (typeof row !== 'string' || row.length !== SLOTS_PER_DAY) {
+          warnings.push(`${source}: ${facilityId} am ${date} hat keine vollständige Statuszeile.`);
+        }
+        for (let slotIndex = 0; slotIndex < SLOTS_PER_DAY; slotIndex++) {
+          const code = typeof row === 'string' ? row[slotIndex] : 'u';
+          const status = Object.prototype.hasOwnProperty.call(codes, code) ? codes[code] : 'unknown';
+          slots.push({ facilityId, date, slotIndex, status });
+        }
+      });
+    });
+
+    return Object.assign({}, entry, { slots, warnings });
   }
 
   function statusFromGerman(text) {
@@ -985,6 +1188,11 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
     else if (data && Array.isArray(data.slots)) entries = [data];
     else throw new Error('JSON enthält keine imports- oder slots-Liste.');
 
+    if (data && data.format === 'availability/v2') {
+      entries = (Array.isArray(data.imports) ? data.imports : [])
+        .map(entry => expandCompactImport(entry, data));
+    }
+
     const imports = [];
     const warnings = [];
     if (data && !Array.isArray(data) && Array.isArray(data.warnings)) {
@@ -1031,7 +1239,8 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
   return {
     SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
     parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
-    evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries, displayStatus
+    evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries,
+    expandCompactImport, displayStatus
   };
 });
 
@@ -1782,6 +1991,13 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
   function readConfig() {
     const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
     const num = (id, fallback) => { const v = parseFloat($(id).value); return isFinite(v) ? v : fallback; };
+    const snapTime = (id, fallback) => {
+      const minutes = H.parseMinutes($(id).value);
+      if (minutes === null) return fallback;
+      const snapped = H.formatMinutes(Math.round(minutes / 30) * 30);
+      $(id).value = snapped;
+      return snapped;
+    };
     return {
       facilityIds: checked('facility'),
       weekdays: checked('weekday').map(Number),
@@ -1791,10 +2007,10 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
       occurrences: $('occurrences').value ? num('occurrences', 0) : 0,
       intervalWeeks: num('intervalWeeks', 1),
       durationMinutes: num('duration', 90),
-      earliestStart: $('earliestStart').value,
-      latestStart: $('latestStart').value,
-      latestFinish: $('latestFinish').value,
-      preferredStart: $('preferredStart').value,
+      earliestStart: snapTime('earliestStart', '17:00'),
+      latestStart: snapTime('latestStart', '20:00'),
+      latestFinish: snapTime('latestFinish', '22:00'),
+      preferredStart: snapTime('preferredStart', '18:00'),
       incrementMinutes: num('increment', 30),
       prepMinutes: num('prep', 0),
       cleanupMinutes: num('cleanup', 0),
@@ -2619,22 +2835,22 @@ details[open] summary { color: var(--accent); margin-bottom: 6px; }
       const values = new Set(options.map(alternativeSelectValue));
       if (!values.has(alternativeSelectValue(current))) options.unshift(current);
       html += `<tr class="${edited ? 'row-edited' : ''}">
-        <td>${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
-        <td><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
-        <td><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
-        <td>${neighborAvailabilityHtml(a)}</td>
-        <td>${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
-        <td><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
+        <td data-label="Intervall">${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
+        <td data-label="Datum"><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
+        <td data-label="Termin"><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
+        <td data-label="Umgebung">${neighborAvailabilityHtml(a)}</td>
+        <td data-label="Status">${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
+        <td data-label="Aktion"><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
       </tr>`;
     }
     for (let i = 0; i < s.skipped.length; i++) {
       const skip = s.skipped[i];
       const opts = intervalOptions(skip.intervalIndex);
-      html += `<tr><td>${(skip.intervalIndex ?? i) + 1}</td>
-        <td><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
-        <td><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
-        <td></td>
-        <td>Nicht enthalten: ${skip.reason}</td><td><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
+      html += `<tr><td data-label="Intervall">${(skip.intervalIndex ?? i) + 1}</td>
+        <td data-label="Datum"><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
+        <td data-label="Termin"><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
+        <td data-label="Umgebung"></td>
+        <td data-label="Status">Nicht enthalten: ${skip.reason}</td><td data-label="Aktion"><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
     }
     html += '</tbody></table>';
     html += '<p class="compact-hint">Umgebung: 2 Std. vorher und nachher in 30-Minuten-Schritten. Grün = frei, Rot = belegt, Gelb = teilweise belegt, Grau = ungeprüft. Der dunkel umrandete Abschnitt ist der gewählte Termin.</p>';

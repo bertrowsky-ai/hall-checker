@@ -133,6 +133,13 @@
   function readConfig() {
     const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
     const num = (id, fallback) => { const v = parseFloat($(id).value); return isFinite(v) ? v : fallback; };
+    const snapTime = (id, fallback) => {
+      const minutes = H.parseMinutes($(id).value);
+      if (minutes === null) return fallback;
+      const snapped = H.formatMinutes(Math.round(minutes / 30) * 30);
+      $(id).value = snapped;
+      return snapped;
+    };
     return {
       facilityIds: checked('facility'),
       weekdays: checked('weekday').map(Number),
@@ -142,10 +149,10 @@
       occurrences: $('occurrences').value ? num('occurrences', 0) : 0,
       intervalWeeks: num('intervalWeeks', 1),
       durationMinutes: num('duration', 90),
-      earliestStart: $('earliestStart').value,
-      latestStart: $('latestStart').value,
-      latestFinish: $('latestFinish').value,
-      preferredStart: $('preferredStart').value,
+      earliestStart: snapTime('earliestStart', '17:00'),
+      latestStart: snapTime('latestStart', '20:00'),
+      latestFinish: snapTime('latestFinish', '22:00'),
+      preferredStart: snapTime('preferredStart', '18:00'),
       incrementMinutes: num('increment', 30),
       prepMinutes: num('prep', 0),
       cleanupMinutes: num('cleanup', 0),
@@ -970,22 +977,22 @@
       const values = new Set(options.map(alternativeSelectValue));
       if (!values.has(alternativeSelectValue(current))) options.unshift(current);
       html += `<tr class="${edited ? 'row-edited' : ''}">
-        <td>${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
-        <td><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
-        <td><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
-        <td>${neighborAvailabilityHtml(a)}</td>
-        <td>${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
-        <td><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
+        <td data-label="Intervall">${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
+        <td data-label="Datum"><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
+        <td data-label="Termin"><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
+        <td data-label="Umgebung">${neighborAvailabilityHtml(a)}</td>
+        <td data-label="Status">${a.state === 'available' ? 'bestätigt frei' : a.state === 'conflict' ? 'Konflikt' : 'ungeprüft'}</td>
+        <td data-label="Aktion"><button type="button" class="ghost" data-remove="${i}">Entfernen</button></td>
       </tr>`;
     }
     for (let i = 0; i < s.skipped.length; i++) {
       const skip = s.skipped[i];
       const opts = intervalOptions(skip.intervalIndex);
-      html += `<tr><td>${(skip.intervalIndex ?? i) + 1}</td>
-        <td><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
-        <td><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
-        <td></td>
-        <td>Nicht enthalten: ${skip.reason}</td><td><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
+      html += `<tr><td data-label="Intervall">${(skip.intervalIndex ?? i) + 1}</td>
+        <td data-label="Datum"><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
+        <td data-label="Termin"><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
+        <td data-label="Umgebung"></td>
+        <td data-label="Status">Nicht enthalten: ${skip.reason}</td><td data-label="Aktion"><button type="button" class="secondary" data-add="${i}">Hinzufügen</button></td></tr>`;
     }
     html += '</tbody></table>';
     html += '<p class="compact-hint">Umgebung: 2 Std. vorher und nachher in 30-Minuten-Schritten. Grün = frei, Rot = belegt, Gelb = teilweise belegt, Grau = ungeprüft. Der dunkel umrandete Abschnitt ist der gewählte Termin.</p>';

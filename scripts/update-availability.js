@@ -3,8 +3,18 @@
 const fs = require('fs');
 const path = require('path');
 const { normalizeOptions, generateAvailability, DEFAULT_URL } = require('../functions/importer.js');
+const { SLOTS_PER_DAY } = require('../functions/availability.js');
 
 const DEFAULT_OUT = path.join(__dirname, '..', 'availability.json');
+const STATUS_CODES = {
+  a: 'available',
+  o: 'occupied',
+  p: 'partially_occupied',
+  u: 'unknown'
+};
+const CODE_BY_STATUS = Object.fromEntries(
+  Object.entries(STATUS_CODES).map(([code, status]) => [status, code])
+);
 
 function parseArgs(argv) {
   const input = { rooms: ['16', '17', '18', '19', '20', '22'], url: DEFAULT_URL };
@@ -35,10 +45,48 @@ function parseArgs(argv) {
   return { opts: normalizeOptions(input), out };
 }
 
+function toCompactFormat(data) {
+  const facilityIds = (data.facilityIds || []).map(String);
+  const imports = (data.imports || []).map(imp => {
+    const dates = [...new Set((imp.slots || []).map(slot => slot.date))].sort();
+    const rows = [];
+    for (const facilityId of facilityIds) {
+      const byDate = new Map();
+      for (const slot of imp.slots || []) {
+        if (String(slot.facilityId) !== facilityId) continue;
+        if (!byDate.has(slot.date)) byDate.set(slot.date, new Array(SLOTS_PER_DAY).fill('u'));
+        byDate.get(slot.date)[slot.slotIndex] = CODE_BY_STATUS[slot.status] || 'u';
+      }
+      for (const date of dates) {
+        rows.push((byDate.get(date) || new Array(SLOTS_PER_DAY).fill('u')).join(''));
+      }
+    }
+    return {
+      year: imp.year,
+      month: imp.month,
+      fromDate: imp.fromDate || dates[0] || null,
+      toDate: imp.toDate || dates[dates.length - 1] || null,
+      dates,
+      rows
+    };
+  });
+
+  return {
+    format: 'availability/v2',
+    generatedAt: data.generatedAt,
+    requestedMonths: data.requestedMonths || [],
+    facilityIds,
+    codes: STATUS_CODES,
+    imports,
+    warnings: data.warnings || []
+  };
+}
+
 async function main() {
   const { opts, out } = parseArgs(process.argv);
   const data = await generateAvailability(opts);
-  fs.writeFileSync(out, JSON.stringify(data, null, 2), 'utf8');
+  const compact = toCompactFormat(data);
+  fs.writeFileSync(out, JSON.stringify(compact), 'utf8');
   const slotCount = data.imports.reduce((sum, imp) => sum + (imp.slots || []).length, 0);
   console.log(`Wrote ${out}`);
   console.log(`  months: ${data.imports.length}`);
@@ -48,7 +96,7 @@ async function main() {
   for (const warning of data.warnings.slice(0, 10)) console.log(`  - ${warning}`);
 }
 
-module.exports = { parseArgs, main };
+module.exports = { parseArgs, toCompactFormat, main };
 
 if (require.main === module) {
   main().catch(err => {

@@ -12,6 +12,7 @@ const opt = require('../src/optimizer.js');
 const cacheLib = require('../src/cache.js');
 const booking = require('../src/booking.js');
 const fac = require('../src/facilities.js');
+const updater = require('../scripts/update-availability.js');
 const importer = require('../functions/importer.js');
 
 function makeIndex(facilities, dates, fn) {
@@ -382,7 +383,7 @@ test('monthRange spans year boundaries with zero-based month values', () => {
   assert.deepEqual(dt.monthRange('2026-05-20', '2026-04-01'), []);
 });
 
-test('parseAvailabilityJson imports compact generated slots', () => {
+test('parseAvailabilityJson imports legacy v1 slots', () => {
   const payload = {
     format: 'availability/v1',
     generatedAt: '2026-12-29T10:00:00Z',
@@ -414,6 +415,41 @@ test('parseAvailabilityJson imports compact generated slots', () => {
   assert.equal(parsed.imports[0].slots[0].source, 'calendar#2026-10');
 });
 
+test('compact v2 round-trip keeps slot statuses without verbose slot objects', () => {
+  const v1 = {
+    format: 'availability/v1',
+    generatedAt: '2026-12-29T10:00:00Z',
+    requestedMonths: [{ year: 2026, month: 9 }],
+    facilityIds: ['16'],
+    warnings: [],
+    imports: [{
+      year: 2026,
+      month: 9,
+      slots: [
+        { facilityId: '16', date: '2026-10-06', slotIndex: 22, status: 'available' },
+        { facilityId: '16', date: '2026-10-06', slotIndex: 23, status: 'occupied' }
+      ]
+    }]
+  };
+  const compact = updater.toCompactFormat(v1);
+  assert.equal(compact.format, 'availability/v2');
+  assert.equal(compact.imports[0].rows.length, 1);
+  assert.equal(compact.imports[0].rows[0].length, 33);
+  assert.ok(!JSON.stringify(compact).includes('slotIndex'));
+
+  const annotations = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'annotations.json'), 'utf8'));
+  fac.setFacilityLabels(annotations.facilities);
+  const parsed = av.parseAvailabilityJson(compact);
+  assert.equal(parsed.warnings.length, 0);
+  assert.equal(parsed.imports[0].slots.length, 33);
+  assert.deepEqual(parsed.imports[0].selectedRooms, ['16']);
+  assert.equal(parsed.imports[0].slots[0].status, 'unknown');
+  assert.equal(parsed.imports[0].slots[22].status, 'available');
+  assert.equal(parsed.imports[0].slots[23].status, 'occupied');
+  assert.equal(parsed.imports[0].slots[22].facilityName, 'Halle A');
+  assert.equal(parsed.imports[0].slots[22].startMinutes, 18 * 60);
+});
+
 test('parseAvailabilityJson never treats invalid status as available', () => {
   const payload = {
     imports: [{
@@ -436,14 +472,16 @@ test('parseAvailabilityJson never treats invalid status as available', () => {
   assert.equal(result.state, 'unknown');
 });
 
-test('generated availability.json is importable and contains only known statuses', () => {
+test('generated availability.json is compact, importable and contains only known statuses', () => {
   const file = path.join(__dirname, '..', 'availability.json');
   if (!fs.existsSync(file)) return;
   const raw = fs.readFileSync(file, 'utf8');
   const payload = JSON.parse(raw);
-  assert.equal(payload.format, 'availability/v1');
+  assert.equal(payload.format, 'availability/v2');
   assert.doesNotMatch(raw, /hagenberg|reservierung\.hagenberg|Sporthalle|Halle [A-F]/i);
-  assert.ok(payload.imports.every(imp => imp.slots.every(s => !s.facilityName)));
+  assert.ok(fs.statSync(file).size < 1024 * 1024);
+  assert.ok(payload.imports.every(imp => imp.dates.length > 0 && imp.rows.length > 0));
+  assert.ok(payload.imports.every(imp => imp.rows.every(row => row.length === av.SLOTS_PER_DAY)));
   const parsed = av.parseAvailabilityJson(payload);
   assert.ok(parsed.imports.length > 0);
   assert.ok(parsed.imports.every(imp => imp.slots.length > 0));
@@ -485,4 +523,26 @@ test('neighbor availability handles the start of the day', () => {
   assert.equal(ctx.beforeLabel, 'Tagesanfang');
   assert.equal(ctx.firstIndex, 0);
   assert.ok(ctx.slots.every(s => s.index >= 0 && s.index < av.SLOTS_PER_DAY));
+});
+
+test('time selectors are limited to 30-minute steps', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'template.html'), 'utf8');
+  const timeInputs = html.match(/<input\b[^>]*type="time"[^>]*>/g) || [];
+  assert.equal(timeInputs.length, 4);
+  assert.ok(timeInputs.every(tag => /step="1800"/.test(tag)));
+  for (const id of ['prep', 'cleanup']) {
+    const match = html.match(new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`));
+    assert.ok(match, `${id} input fehlt`);
+    assert.match(match[0], /step="30"/);
+  }
+});
+
+test('stylesheet defines the rendered calendar and detail classes without a BOM', () => {
+  const cssPath = path.join(__dirname, '..', 'src', 'styles.css');
+  const bytes = fs.readFileSync(cssPath);
+  assert.notEqual(bytes[0], 0xef, 'styles.css darf keine BOM enthalten');
+  const css = bytes.toString('utf8');
+  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip']) {
+    assert.ok(css.includes(selector), `CSS-Selektor ${selector} fehlt`);
+  }
 });

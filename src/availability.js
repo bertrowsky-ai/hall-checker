@@ -101,6 +101,40 @@
     return 'unknown';
   }
 
+  function expandCompactImport(entry, data) {
+    const dates = Array.isArray(entry.dates) ? entry.dates.map(String) : [];
+    const ids = (Array.isArray(entry.facilityIds) ? entry.facilityIds
+      : Array.isArray(data.facilityIds) ? data.facilityIds : []).map(String);
+    const codes = (data && data.codes) || {
+      a: 'available', o: 'occupied', p: 'partially_occupied', u: 'unknown'
+    };
+    const rows = Array.isArray(entry.rows) ? entry.rows : [];
+    const source = (entry && entry.source) || 'Kalenderimport';
+    const warnings = Array.isArray(entry.warnings) ? entry.warnings.map(String) : [];
+    const slots = [];
+    const expected = ids.length * dates.length;
+
+    if (rows.length !== expected) {
+      warnings.push(`${source}: erwartete ${expected} Statuszeilen, gefunden ${rows.length}.`);
+    }
+
+    ids.forEach((facilityId, fi) => {
+      dates.forEach((date, di) => {
+        const row = rows[fi * dates.length + di];
+        if (typeof row !== 'string' || row.length !== SLOTS_PER_DAY) {
+          warnings.push(`${source}: ${facilityId} am ${date} hat keine vollständige Statuszeile.`);
+        }
+        for (let slotIndex = 0; slotIndex < SLOTS_PER_DAY; slotIndex++) {
+          const code = typeof row === 'string' ? row[slotIndex] : 'u';
+          const status = Object.prototype.hasOwnProperty.call(codes, code) ? codes[code] : 'unknown';
+          slots.push({ facilityId, date, slotIndex, status });
+        }
+      });
+    });
+
+    return Object.assign({}, entry, { slots, warnings });
+  }
+
   function statusFromGerman(text) {
     const s = decodeEntities(text || '').toLowerCase();
     if (!s || s === 'frei') return 'available';
@@ -407,6 +441,11 @@
     else if (data && Array.isArray(data.slots)) entries = [data];
     else throw new Error('JSON enthält keine imports- oder slots-Liste.');
 
+    if (data && data.format === 'availability/v2') {
+      entries = (Array.isArray(data.imports) ? data.imports : [])
+        .map(entry => expandCompactImport(entry, data));
+    }
+
     const imports = [];
     const warnings = [];
     if (data && !Array.isArray(data) && Array.isArray(data.warnings)) {
@@ -453,6 +492,7 @@
   return {
     SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
     parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
-    evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries, displayStatus
+    evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries,
+    expandCompactImport, displayStatus
   };
 });

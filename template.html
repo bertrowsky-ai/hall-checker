@@ -26,7 +26,7 @@
   <section id="tab-search">
     <div class="panel">
       <h2>1. Verfügbarkeiten laden</h2>
-      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Für aktuellere Daten kann in einer Copilot-Session eine neue Datei erzeugt und hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
+      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Aktuellere Daten können hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
       <div class="actions">
         <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
         <button id="clearImports" type="button" class="ghost">Geladene Daten entfernen</button>
@@ -59,9 +59,9 @@
           <h3><span class="step">2</span> Zeit &amp; Dauer</h3>
           <div class="field-row">
             <div class="field compact"><label for="duration">Dauer</label><div class="suffix"><input id="duration" type="number" min="30" step="30" value="90"><span>Min.</span></div></div>
-            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" value="17:00"><span>–</span><input id="latestStart" type="time" value="20:00"></div></div>
-            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" value="18:00"></div>
-            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" value="22:00"></div>
+            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" step="1800" value="17:00"><span>–</span><input id="latestStart" type="time" step="1800" value="20:00"></div></div>
+            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" step="1800" value="18:00"></div>
+            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" step="1800" value="22:00"></div>
           </div>
         </div>
 
@@ -78,8 +78,8 @@
             <div class="field-row">
               <div class="field compact"><label for="occurrences">Anzahl Termine</label><input id="occurrences" type="number" min="1" max="104" placeholder="bis Enddatum"></div>
               <div class="field compact"><label for="increment">Zeitraster</label><div class="suffix"><input id="increment" type="number" min="30" step="30" value="30"><span>Min.</span></div></div>
-              <div class="field compact"><label for="prep">Vorbereitung</label><div class="suffix"><input id="prep" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
-              <div class="field compact"><label for="cleanup">Abbau</label><div class="suffix"><input id="cleanup" type="number" min="0" step="15" value="0"><span>Min.</span></div></div>
+              <div class="field compact"><label for="prep">Vorbereitung</label><div class="suffix"><input id="prep" type="number" min="0" step="30" value="0"><span>Min.</span></div></div>
+              <div class="field compact"><label for="cleanup">Abbau</label><div class="suffix"><input id="cleanup" type="number" min="0" step="30" value="0"><span>Min.</span></div></div>
             </div>
           </div>
           <div class="section-block">
@@ -111,7 +111,7 @@
   <section id="tab-calendar" class="hidden">
     <div class="panel">
       <h2>Verfügbarkeits-Kalender</h2>
-      <p class="hint">Klicke auf einen Tag. Gleiche 30-Minuten-Status sind zu einem Balken zusammengefasst; darunter stehen die Zeiträume als Text. <strong>Ungeprüft</strong> bedeutet: Für dieses Fenster fehlen verlässliche Daten im Import – es wird nie als frei gewertet. Die <strong>Sammelansicht</strong> fasst alle Räume zusammen; die Raum-Zeilen zeigen die einzelnen Räume.</p>
+      <p class="hint">Klick auf einen Tag: 30-Minuten-Status als Balken und als Text. <strong>Ungeprüft</strong> heißt: keine verlässlichen Daten – nie als frei. <strong>Sammelansicht</strong> = alle Räume, Zeilen = einzelne Räume.</p>
       <div class="calendar-controls">
         <button type="button" id="calPrev" class="ghost" aria-label="Vorheriger Monat">‹</button>
         <strong id="calMonthLabel">–</strong>
@@ -157,7 +157,7 @@
   <section id="tab-editor" class="hidden">
     <div class="panel">
       <h2>Terminplan bearbeiten</h2>
-      <p class="hint">Änderungen gelten nur für den ausgewählten Vorschlag. Die automatische ursprüngliche Reihenfolge bleibt im Vergleich sichtbar.</p>
+      <p class="hint">Änderungen gelten nur für den ausgewählten Vorschlag; der Vergleich bleibt unverändert.</p>
       <div id="editorContent"><p class="empty">Bitte zuerst einen Vorschlag auswählen.</p></div>
       <div class="actions">
         <button type="button" id="rerunButton" class="secondary">Erneut optimieren</button>

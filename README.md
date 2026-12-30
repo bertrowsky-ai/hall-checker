@@ -35,13 +35,15 @@ In einer neuen Copilot-Session kann stattdessen der Text aus `UPDATE-JSON-PROMPT
 
 Das Skript führt ausschließlich Kalender-Navigationen über die Jahr/Monat-Auswahl aus. Es werden **nie** Reservierungen abgeschickt und keine weiterführenden Buchungsschritte aufgerufen. Jeder Raum wird einzeln abgefragt: Bei mehreren ausgewählten Räumen fasst die Kalenderansicht gleiche Status in einem Tooltip zusammen, wodurch nicht genannte Räume fälschlich als frei erscheinen können.
 
+Die Datei wird im kompakten Format `availability/v2` gespeichert: Status pro Raum und Tag als 33 Zeichen lange Zeile (`a` frei, `o` belegt, `p` teilweise, `u` ungeprüft), ohne sich wiederholende Slot-Objekte. Das reduziert die Datei von rund 12 MB auf unter 100 KB. Ältere `availability/v1`-Dateien können weiterhin manuell importiert werden.
+
 Nicht interpretierbare Zellen werden als **ungeprüft** gespeichert, nie als frei. Die Daten liegen nur in der laufenden App-Sitzung; es werden keine großen Availability-Daten in `localStorage` geschrieben.
 
 ## GitHub Pages
 
 GitHub Pages liefert den Ordner `docs/` aus: `docs/index.html`, `docs/annotations.json` und `docs/availability.json`. Bei jedem Push auf `main` veröffentlicht Pages automatisch die neue Version.
 
-Der Workflow `.github/workflows/update-pages.yml` läuft wöchentlich und bei manueller Auslösung. Er aktualisiert `annotations.json` und `availability.json`, baut `index.html`, kopiert alle drei Dateien nach `docs/` und committet Änderungen mit dem eingebauten `GITHUB_TOKEN`. Es werden keine Reservierungen abgeschickt.
+Der Workflow `.github/workflows/update-pages.yml` läuft täglich um 04:17 UTC und bei manueller Auslösung. Er aktualisiert `annotations.json` und `availability.json`, baut `index.html`, kopiert alle drei Dateien nach `docs/` und committet Änderungen mit dem eingebauten `GITHUB_TOKEN`. Es werden keine Reservierungen abgeschickt.
 
 Manuell aktualisieren:
 
@@ -87,7 +89,7 @@ $node='C:\Users\bsabrows\.copilot\session-state\82671863-e92c-43fb-be6d-a7b0190e
 
 ## Bekannte Grenzen
 
-- Ein direktes `fetch()` der Quelldaten ist wegen fehlender CORS-Header nicht möglich; aus `file://` ist auch das Laden der lokalen JSON ohne Dateiauswahl blockiert. Auf `https://hall-checker.web.app` wird die mitdeployte JSON automatisch geladen.
+- Ein direktes `fetch()` der Quelldaten ist wegen fehlender CORS-Header nicht möglich; aus `file://` ist auch das Laden der lokalen JSON ohne Dateiauswahl blockiert. Auf der gehosteten Pages-Site wird die mitdeployte JSON automatisch geladen.
 - Keine integrierten Feiertags-/Ferienkalender; Tage können manuell ausgeschlossen werden.
-- 30-Minuten-Auflösung der importierten Daten.
-- Es gibt keine automatische Hintergrund-Aktualisierung der Quelldaten; die gehostete JSON wird nur bei einem erneuten Deploy aktualisiert.
+- 30-Minuten-Auflösung der importierten Daten; alle Zeitfelder sind auf 30-Minuten-Schritte begrenzt.
+- Die gehosteten Daten werden durch den täglichen GitHub-Actions-Workflow aktualisiert; die Automatisierung sendet keine Reservierungen.
