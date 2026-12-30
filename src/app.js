@@ -19,7 +19,8 @@
     compare: new Set(),
     calMonth: null,
     calFacility: 'all',
-    calDate: null
+    calDate: null,
+    facilityLabelsReady: false
   };
 
   const clone = obj => JSON.parse(JSON.stringify(obj));
@@ -78,8 +79,8 @@
     const facilities = $('facilityChecks');
     for (const f of H.FACILITIES) {
       const label = document.createElement('label');
-      label.className = 'check';
-      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"> <span data-facility-name="${f.id}">${f.name}</span>`;
+      label.className = 'check' + (state.facilityLabelsReady ? '' : ' pending');
+      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"${state.facilityLabelsReady ? '' : ' disabled'}> <span data-facility-name="${f.id}"></span>`;
       facilities.appendChild(label);
     }
     const weekdays = $('weekdayChecks');
@@ -106,6 +107,7 @@
     $('searchForm').addEventListener('submit', ev => { ev.preventDefault(); runSearch(); });
     $('resetForm').addEventListener('click', () => { defaultForm(); setStatus('Formular zurückgesetzt.', 'ok'); });
     $('jsonInput').addEventListener('change', ev => importJsonFile(ev.target.files));
+    $('annotationsInput').addEventListener('change', ev => importAnnotationsFile(ev.target.files));
     $('demoButton').addEventListener('click', loadDemo);
     $('clearImports').addEventListener('click', async () => {
       if (/^https?:$/.test(location.protocol)) {
@@ -138,9 +140,14 @@
   }
 
   function applyFacilityLabels() {
+    state.facilityLabelsReady = true;
     document.querySelectorAll('[data-facility-name]').forEach(el => {
       el.textContent = H.facilityName(el.dataset.facilityName);
     });
+    document.querySelectorAll('input[name="facility"]').forEach(input => { input.disabled = false; });
+    document.querySelectorAll('.facility-chips .check.pending').forEach(el => el.classList.remove('pending'));
+    const hint = $('facilityHint');
+    if (hint) hint.hidden = true;
     if (state.result) {
       renderResults();
       renderEditor();
@@ -224,7 +231,7 @@
       $('dataOrigin').textContent = 'Demo (synthetisch)';
       return;
     }
-    if (!state.imports.length) {
+    if (!state.merged || !state.merged.dates || !state.merged.dates.length) {
       badge.textContent = 'Keine Daten';
       badge.className = 'badge';
       $('dataOrigin').textContent = '–';
@@ -304,6 +311,30 @@
       state.calDate = null;
       setStatus('Keine Daten konnten gelesen werden. ' + warnings.join(' | '), 'danger');
     }
+    renderDataSummary();
+    renderCalendar();
+  }
+
+  function applyBinaryData(data) {
+    state.demo = false;
+    state.imports = [];
+    state.dataOrigin = 'hosted';
+    state.dataUpdated = data.generatedAt;
+    state.merged = {
+      sources: [{ source: 'Kalenderimport' }],
+      facilities: data.facilities,
+      dates: data.dates,
+      slots: []
+    };
+    state.index = data.index;
+    alignFormToData();
+    resetCalendarForData();
+    const bounds = dataBounds();
+    const parts = ['Automatisch geladene Verfügbarkeiten bereit.'];
+    if (bounds) parts.push(`Zeitraum ${formatDateRange(bounds)}.`);
+    if (state.dataUpdated) parts.push(`Stand ${formatTimestamp(state.dataUpdated)}.`);
+    if (data.warnings && data.warnings.length) parts.push('Hinweise: ' + data.warnings.slice(0, 3).join(' | '));
+    setStatus(parts.join(' '), data.warnings && data.warnings.length ? 'warn' : 'ok');
     renderDataSummary();
     renderCalendar();
   }
@@ -452,6 +483,8 @@
     note.textContent = 'Gleiche 30-Minuten-Status sind zu Balken zusammengefasst. Ungeprüft heißt: keine verlässlichen Daten im Import – nie als frei verwenden.';
     host.appendChild(note);
 
+    const gridScroll = document.createElement('div');
+    gridScroll.className = 'hour-grid-scroll';
     const grid = document.createElement('div');
     grid.className = 'hour-grid';
     const corner = document.createElement('div');
@@ -528,7 +561,17 @@
       line.appendChild(chips);
       rangeList.appendChild(line);
     });
-    host.appendChild(grid);
+
+    gridScroll.appendChild(grid);
+    for (let i = 0; i < 33; i += 2) {
+      const tick = document.createElement('div');
+      tick.className = 'hour-tick';
+      tick.style.gridColumn = String(i + 2);
+      tick.style.gridRow = '2 / -1';
+      grid.appendChild(tick);
+    }
+
+    host.appendChild(gridScroll);
     host.appendChild(rangeList);
   }
 
@@ -625,15 +668,36 @@
     $('jsonInput').value = '';
   }
 
+  function applyAnnotationData(data) {
+    H.setFacilityLabels(data.facilities || data.rooms || data);
+    applyFacilityLabels();
+  }
+
+  async function importAnnotationsFile(files) {
+    const file = files && files[0];
+    if (!file) return;
+    try {
+      applyAnnotationData(JSON.parse(await file.text()));
+      setStatus('Raumbezeichnungen aus Datei geladen.', 'ok');
+    } catch (err) {
+      setStatus('Raumbezeichnungen konnten nicht gelesen werden: ' + err.message, 'danger');
+    }
+    $('annotationsInput').value = '';
+  }
+
   async function loadAnnotations() {
-    if (!/^https?:$/.test(location.protocol)) return;
+    if (!/^https?:$/.test(location.protocol)) {
+      const hint = $('facilityHint');
+      if (hint) hint.textContent = 'Lokale Datei: annotations.json im optionalen Bereich auswählen, um die Räume freizuschalten.';
+      return;
+    }
     try {
       const response = await fetch('annotations.json');
       if (!response.ok) return;
-      const data = await response.json();
-      H.setFacilityLabels(data.facilities || data.rooms || data);
-      applyFacilityLabels();
+      applyAnnotationData(await response.json());
     } catch (err) {
+      const hint = $('facilityHint');
+      if (hint) hint.textContent = 'Raumbezeichnungen konnten nicht geladen werden.';
       setStatus('Raumbezeichnungen konnten nicht geladen werden: ' + err.message, 'warn');
     }
   }
@@ -644,6 +708,13 @@
       return;
     }
     setStatus('Lade Verfügbarkeiten von dieser Site …', 'ok');
+    try {
+      const response = await fetch('availability.bin');
+      if (response.ok) {
+        applyBinaryData(H.parseAvailabilityBinary(await response.arrayBuffer()));
+        return;
+      }
+    } catch (_) {}
     try {
       const response = await fetch('availability.json');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

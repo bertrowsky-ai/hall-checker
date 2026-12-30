@@ -489,9 +489,95 @@
     return { imports, warnings };
   }
 
+  function parseAvailabilityBinary(input) {
+    let buffer;
+    if (input instanceof ArrayBuffer) buffer = input;
+    else if (ArrayBuffer.isView(input)) buffer = input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength);
+    else throw new Error('Binäre Verfügbarkeitsdatei fehlt.');
+    const view = new DataView(buffer);
+    if (buffer.byteLength < 24) throw new Error('Binäre Verfügbarkeitsdatei ist unvollständig.');
+
+    let magic = '';
+    for (let i = 0; i < 4; i++) magic += String.fromCharCode(view.getUint8(i));
+    if (magic !== 'HCA1') throw new Error('Unbekanntes Binärformat: ' + magic);
+    const version = view.getUint16(4, true);
+    if (version !== 1) throw new Error('Nicht unterstützte Binärversion: ' + version);
+
+    const generatedAtSeconds = view.getUint32(6, true);
+    const generatedAtMillis = view.getUint16(10, true);
+    const facilityCount = view.getUint16(12, true);
+    const dateCount = view.getUint16(14, true);
+    const monthCount = view.getUint16(16, true);
+    const warningCount = view.getUint16(18, true);
+    let codeChars = '';
+    for (let i = 0; i < 4; i++) codeChars += String.fromCharCode(view.getUint8(20 + i));
+    const statusByCode = {
+      a: 'available', o: 'occupied', p: 'partially_occupied', u: 'unknown'
+    };
+    const codes = codeChars.split('').map(ch => statusByCode[ch] || 'unknown');
+
+    let offset = 24;
+    const facilityIds = [];
+    for (let i = 0; i < facilityCount; i++) {
+      facilityIds.push(String(view.getUint16(offset, true)));
+      offset += 2;
+    }
+    const dates = [];
+    const pad = value => String(value).padStart(2, '0');
+    for (let i = 0; i < dateCount; i++) {
+      dates.push(`${view.getUint16(offset, true)}-${pad(view.getUint8(offset + 2))}-${pad(view.getUint8(offset + 3))}`);
+      offset += 4;
+    }
+    const requestedMonths = [];
+    for (let i = 0; i < monthCount; i++) {
+      requestedMonths.push({ year: view.getUint16(offset, true), month: view.getUint8(offset + 2) });
+      offset += 3;
+    }
+    const warnings = [];
+    const decoder = new TextDecoder('utf-8');
+    for (let i = 0; i < warningCount; i++) {
+      const length = view.getUint16(offset, true);
+      warnings.push(decoder.decode(new Uint8Array(buffer, offset + 2, length)));
+      offset += 2 + length;
+    }
+
+    const rowBytes = Math.ceil(SLOTS_PER_DAY / 2);
+    const expectedBytes = facilityCount * dateCount * rowBytes;
+    if (buffer.byteLength - offset < expectedBytes) {
+      throw new Error('Binäre Verfügbarkeitsdatei enthält nicht genug Statuszeilen.');
+    }
+
+    const index = {};
+    for (const fid of facilityIds) {
+      index[fid] = {};
+      for (const date of dates) index[fid][date] = new Array(SLOTS_PER_DAY).fill('unknown');
+    }
+    for (let fi = 0; fi < facilityCount; fi++) {
+      for (let di = 0; di < dateCount; di++) {
+        const base = offset + (fi * dateCount + di) * rowBytes;
+        const row = index[facilityIds[fi]][dates[di]];
+        for (let slot = 0; slot < SLOTS_PER_DAY; slot++) {
+          const byte = view.getUint8(base + Math.floor(slot / 2));
+          const nibble = slot % 2 === 0 ? byte & 0x0f : byte >> 4;
+          row[slot] = codes[nibble] || 'unknown';
+        }
+      }
+    }
+
+    return {
+      format: 'availability/v3-binary',
+      generatedAt: new Date(generatedAtSeconds * 1000 + generatedAtMillis).toISOString(),
+      facilities: facilityIds,
+      dates,
+      requestedMonths,
+      warnings,
+      index
+    };
+  }
+
   return {
     SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
-    parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
+    parseReservationHtml, parseAvailabilityJson, parseAvailabilityBinary, mergeImports, buildAvailabilityIndex,
     evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries,
     expandCompactImport, displayStatus
   };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Termin-Finder – wiederkehrende Termine</title>
   <link rel="preload" href="annotations.json" as="fetch" crossorigin="anonymous">
-  <link rel="preload" href="availability.json" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="availability.bin" as="fetch" crossorigin="anonymous">
   <style>
 /*__STYLES__*/
   </style>
@@ -40,6 +40,7 @@
         <p class="hint small">Nur nötig, wenn die automatisch geladenen Daten nicht passen. Eine Datei ersetzt die automatischen Daten für diese Sitzung. Es wird nie eine Reservierung abgesendet.</p>
         <div class="actions">
           <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
+          <input id="annotationsInput" type="file" accept=".json,application/json" aria-label="Raumbezeichnungen-Datei annotations.json">
           <button id="clearImports" type="button" class="ghost">Automatische Daten laden</button>
           <button id="demoButton" type="button" class="secondary">Demo-Modus (synthetische Daten)</button>
         </div>
@@ -79,6 +80,7 @@
           <h3><span class="step">3</span> Räume</h3>
           <p class="hint small">Mehrere auswählbar. Nicht jeder Raum ist für jede Aktivität geeignet.</p>
           <div id="facilityChecks" class="chips facility-chips"></div>
+          <p id="facilityHint" class="hint small">Raumbezeichnungen werden geladen …</p>
         </div>
 
         <details id="advancedOptions">
@@ -195,7 +197,7 @@
     </div>
   </section>
 </main>
-<footer>Verarbeitung im Browser · Keine Reservierungsanfragen werden gesendet · Verfügbarkeiten stammen aus availability.json oder dem gekennzeichneten Demo-Modus.</footer>
+<footer>Verarbeitung im Browser · Keine Reservierungsanfragen werden gesendet · Verfügbarkeiten stammen aus der gehosteten Datei oder dem gekennzeichneten Demo-Modus.</footer>
 <script>
 /*__SCRIPTS__*/
 </script>

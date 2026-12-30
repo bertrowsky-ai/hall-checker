@@ -4,13 +4,13 @@ Eigenständige HTML-Anwendung zum Finden wiederkehrender Termine – lokal nutzb
 
 ## Starten
 
-**Gehostet:** https://bertrowsky-ai.github.io/hall-checker/ lädt `annotations.json` und `availability.json` automatisch. Die erste Seite zeigt den Zeitraum und den Stand der geladenen Daten. Ein eigener Import ist nur optional unter **„Optional: andere Daten verwenden“** nötig.
+**Gehostet:** https://bertrowsky-ai.github.io/hall-checker/ lädt `annotations.json` und `availability.bin` automatisch. `availability.json` bleibt als Fallback und für den manuellen Import erhalten. Die erste Seite zeigt den Zeitraum und den Stand der geladenen Daten. Ein eigener Import ist nur optional unter **„Optional: andere Daten verwenden“** nötig.
 
 **Lokal:**
 
 1. `index.html`, `annotations.json` und `availability.json` in denselben Ordner legen.
-2. `index.html` per Doppelklick in einem modernen Browser öffnen. Die Raumbezeichnungen werden aus `annotations.json` geladen; ohne die Datei erscheinen nummerierte Platzhalter.
-3. Den optionalen Bereich **„Andere Daten verwenden“** öffnen und die Datei `availability.json` auswählen.
+2. `index.html` per Doppelklick in einem modernen Browser öffnen. Weil der Browser lokale Dateien nicht automatisch lädt, die Raumbezeichnungen über den optionalen Bereich aus `annotations.json` auswählen. Die Raumauswahl bleibt deaktiviert, bis Bezeichnungen geladen sind.
+3. Den optionalen Bereich **„Andere Daten verwenden“** öffnen und die Datei `availability.json` (oder eine gehostete Binärdatei) auswählen.
 4. Bei Bedarf im Reiter **„Kalender“** prüfen, welche Tage/Slots tatsächlich importiert wurden.
 5. Suche konfigurieren und **„Suche starten“** klicken.
 
@@ -18,11 +18,11 @@ Lokal ist kein Server, kein Konto, kein Cloud-Dienst und keine Browser-Erweiteru
 
 ## Raumbezeichnungen
 
-`annotations.json` enthält die sichtbaren Bezeichnungen für die Raum-IDs. Die Anwendung und `availability.json` enthalten keine fest eingebauten Raumnamen. Ohne `annotations.json` oder bei unbekannten IDs werden neutrale Platzhalter wie „Raum 16“ angezeigt.
+`annotations.json` enthält die sichtbaren Bezeichnungen für die Raum-IDs. Die Anwendung, `availability.json` und `availability.bin` enthalten keine fest eingebauten Raumnamen. Ohne geladene Bezeichnungen bleibt die Raumauswahl deaktiviert; bei unbekannten IDs werden neutrale Platzhalter wie „Raum 16“ angezeigt.
 
 Mit `node scripts\update-annotations.js` werden die Bezeichnungen automatisch aus der Raumauswahl gelesen und gespeichert. Die IDs 15 und 19 behalten bewusst die festgelegten Anzeigenamen; alle anderen IDs übernehmen den aktuellen Namen der Quelle.
 
-## availability.json aktualisieren
+## Verfügbarkeitsdaten aktualisieren
 
 Die JSON-Datei enthält die gelesenen Belegungskalender. Sie kann lokal mit `scripts/update-availability.js` erzeugt werden:
 
@@ -35,15 +35,15 @@ In einer neuen Copilot-Session kann stattdessen der Text aus `UPDATE-JSON-PROMPT
 
 Das Skript führt ausschließlich Kalender-Navigationen über die Jahr/Monat-Auswahl aus. Es werden **nie** Reservierungen abgeschickt und keine weiterführenden Buchungsschritte aufgerufen. Jeder Raum wird einzeln abgefragt: Bei mehreren ausgewählten Räumen fasst die Kalenderansicht gleiche Status in einem Tooltip zusammen, wodurch nicht genannte Räume fälschlich als frei erscheinen können.
 
-Die Datei wird im kompakten Format `availability/v2` gespeichert: Status pro Raum und Tag als 33 Zeichen lange Zeile (`a` frei, `o` belegt, `p` teilweise, `u` ungeprüft), ohne sich wiederholende Slot-Objekte. Das reduziert die Datei von rund 12 MB auf unter 100 KB. Ältere `availability/v1`-Dateien können weiterhin manuell importiert werden.
+Die Datei wird im kompakten Format `availability/v2` gespeichert: Status pro Raum und Tag als 33 Zeichen lange Zeile (`a` frei, `o` belegt, `p` teilweise, `u` ungeprüft), ohne sich wiederholende Slot-Objekte. Zusätzlich schreibt das Skript `availability.bin` (`HCA1`, Version 1): Zwei Bits pro 30-Minuten-Slot, direkt in den Suchindex dekodiert. Der Stand liegt bei rund 39 KB statt 99 KB und vermeidet das Aufblähen auf über 84.000 Slot-Objekte. Gehostet lädt die App zuerst die Binärdatei und fällt bei Bedarf auf JSON zurück. Ältere `availability/v1`-Dateien können weiterhin manuell importiert werden.
 
 Nicht interpretierbare Zellen werden als **ungeprüft** gespeichert, nie als frei. Die Daten liegen nur in der laufenden App-Sitzung; es werden keine großen Availability-Daten in `localStorage` geschrieben.
 
 ## GitHub Pages
 
-GitHub Pages liefert den Ordner `docs/` aus: `docs/index.html`, `docs/annotations.json` und `docs/availability.json`. Bei jedem Push auf `main` veröffentlicht Pages automatisch die neue Version.
+GitHub Pages liefert den Ordner `docs/` aus: `docs/index.html`, `docs/annotations.json`, `docs/availability.json` und `docs/availability.bin`. Bei jedem Push auf `main` veröffentlicht Pages automatisch die neue Version.
 
-Der Workflow `.github/workflows/update-pages.yml` läuft täglich um 04:17 UTC und bei manueller Auslösung. Er aktualisiert `annotations.json` und `availability.json`, baut `index.html`, kopiert alle drei Dateien nach `docs/` und committet Änderungen mit dem eingebauten `GITHUB_TOKEN`. Es werden keine Reservierungen abgeschickt.
+Der Workflow `.github/workflows/update-pages.yml` läuft täglich um 04:17 UTC und bei manueller Auslösung. Er aktualisiert `annotations.json` und beide Verfügbarkeitsdateien, baut `index.html`, kopiert alle vier Dateien nach `docs/` und committet Änderungen mit dem eingebauten `GITHUB_TOKEN`. Es werden keine Reservierungen abgeschickt.
 
 Manuell aktualisieren:
 
@@ -52,6 +52,7 @@ Manuell aktualisieren:
 Copy-Item index.html docs\index.html -Force
 Copy-Item annotations.json docs\annotations.json -Force
 Copy-Item availability.json docs\availability.json -Force
+Copy-Item availability.bin docs\availability.bin -Force
 git add .
 git commit -m "chore: refresh data"
 git push
@@ -89,7 +90,7 @@ $node='C:\Users\bsabrows\.copilot\session-state\82671863-e92c-43fb-be6d-a7b0190e
 
 ## Bekannte Grenzen
 
-- Ein direktes `fetch()` der Quelldaten ist wegen fehlender CORS-Header nicht möglich; aus `file://` ist auch das Laden der lokalen JSON ohne Dateiauswahl blockiert. Auf der gehosteten Pages-Site wird die mitdeployte JSON automatisch geladen.
+- Ein direktes `fetch()` der Quelldaten ist wegen fehlender CORS-Header nicht möglich; aus `file://` ist auch das Laden der lokalen Daten ohne Dateiauswahl blockiert. Auf der gehosteten Pages-Site werden die mitdeployte Binärdatei und die Raumbezeichnungen automatisch geladen.
 - Keine integrierten Feiertags-/Ferienkalender; Tage können manuell ausgeschlossen werden.
 - 30-Minuten-Auflösung der importierten Daten; alle Zeitfelder sind auf 30-Minuten-Schritte begrenzt.
 - Die gehosteten Daten werden durch den täglichen GitHub-Actions-Workflow aktualisiert; die Automatisierung sendet keine Reservierungen.

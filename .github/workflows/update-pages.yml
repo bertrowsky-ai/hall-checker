@@ -37,7 +37,7 @@ jobs:
       - name: Copy files for GitHub Pages
         run: |
           mkdir -p docs
-          cp index.html annotations.json availability.json docs/
+          cp index.html annotations.json availability.json availability.bin docs/
           touch docs/.nojekyll
 
       - name: Commit refreshed data

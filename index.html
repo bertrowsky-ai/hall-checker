@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Termin-Finder – wiederkehrende Termine</title>
   <link rel="preload" href="annotations.json" as="fetch" crossorigin="anonymous">
-  <link rel="preload" href="availability.json" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="availability.bin" as="fetch" crossorigin="anonymous">
   <style>
 :root {
   --bg: #f6f7f9;
@@ -164,6 +164,8 @@ textarea { resize: vertical; }
   font-weight: 600;
 }
 .facility-chips .check { border-radius: 8px; }
+.facility-chips .check.pending { opacity: .5; }
+.facility-chips .check.pending span { min-width: 2ch; }
 .form-panel { padding-bottom: 18px; }
 details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
 summary { cursor: pointer; color: var(--brand); font-size: 13px; font-weight: 600; }
@@ -283,7 +285,8 @@ tr.row-edited { background: #fffbeb; }
   overflow: hidden;
 }
 .day-bar i { display: block; height: 100%; }
-.cal-detail { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); overflow-x: auto; }
+.cal-detail { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.hour-grid-scroll { overflow-x: auto; padding-bottom: 6px; }
 .cal-detail h3 { margin: 0 0 6px; font-size: 15px; }
 .detail-summary { margin-bottom: 10px; color: var(--muted); font-size: 12px; }
 .hour-grid {
@@ -300,6 +303,13 @@ tr.row-edited { background: #fffbeb; }
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 4px;
   cursor: help;
+  position: relative;
+  z-index: 1;
+}
+.hour-tick {
+  border-left: 1px solid rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+  z-index: 2;
 }
 .hour-cell.segment {
   display: flex;
@@ -345,8 +355,9 @@ tr.row-edited { background: #fffbeb; }
   .field-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .field.compact { max-width: none; }
   .field.grow { grid-column: 1 / -1; }
-  .range { flex-wrap: wrap; }
-  .range input { width: 100%; }
+  .range { flex-wrap: nowrap; }
+  .range > span { flex: 0 0 auto; }
+  .range input { flex: 1 1 0; width: auto; min-width: 0; }
   .results-controls .field { min-width: 0; flex: 1 1 140px; }
   .timeline-row { grid-template-columns: 88px minmax(0, 1fr); }
   .cal-weekdays, .cal-week { gap: 4px; }
@@ -436,6 +447,7 @@ tr.row-edited { background: #fffbeb; }
         <p class="hint small">Nur nötig, wenn die automatisch geladenen Daten nicht passen. Eine Datei ersetzt die automatischen Daten für diese Sitzung. Es wird nie eine Reservierung abgesendet.</p>
         <div class="actions">
           <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
+          <input id="annotationsInput" type="file" accept=".json,application/json" aria-label="Raumbezeichnungen-Datei annotations.json">
           <button id="clearImports" type="button" class="ghost">Automatische Daten laden</button>
           <button id="demoButton" type="button" class="secondary">Demo-Modus (synthetische Daten)</button>
         </div>
@@ -475,6 +487,7 @@ tr.row-edited { background: #fffbeb; }
           <h3><span class="step">3</span> Räume</h3>
           <p class="hint small">Mehrere auswählbar. Nicht jeder Raum ist für jede Aktivität geeignet.</p>
           <div id="facilityChecks" class="chips facility-chips"></div>
+          <p id="facilityHint" class="hint small">Raumbezeichnungen werden geladen …</p>
         </div>
 
         <details id="advancedOptions">
@@ -591,7 +604,7 @@ tr.row-edited { background: #fffbeb; }
     </div>
   </section>
 </main>
-<footer>Verarbeitung im Browser · Keine Reservierungsanfragen werden gesendet · Verfügbarkeiten stammen aus availability.json oder dem gekennzeichneten Demo-Modus.</footer>
+<footer>Verarbeitung im Browser · Keine Reservierungsanfragen werden gesendet · Verfügbarkeiten stammen aus der gehosteten Datei oder dem gekennzeichneten Demo-Modus.</footer>
 <script>
 (function (root, factory) {
   const api = factory(root);
@@ -1252,9 +1265,95 @@ tr.row-edited { background: #fffbeb; }
     return { imports, warnings };
   }
 
+  function parseAvailabilityBinary(input) {
+    let buffer;
+    if (input instanceof ArrayBuffer) buffer = input;
+    else if (ArrayBuffer.isView(input)) buffer = input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength);
+    else throw new Error('Binäre Verfügbarkeitsdatei fehlt.');
+    const view = new DataView(buffer);
+    if (buffer.byteLength < 24) throw new Error('Binäre Verfügbarkeitsdatei ist unvollständig.');
+
+    let magic = '';
+    for (let i = 0; i < 4; i++) magic += String.fromCharCode(view.getUint8(i));
+    if (magic !== 'HCA1') throw new Error('Unbekanntes Binärformat: ' + magic);
+    const version = view.getUint16(4, true);
+    if (version !== 1) throw new Error('Nicht unterstützte Binärversion: ' + version);
+
+    const generatedAtSeconds = view.getUint32(6, true);
+    const generatedAtMillis = view.getUint16(10, true);
+    const facilityCount = view.getUint16(12, true);
+    const dateCount = view.getUint16(14, true);
+    const monthCount = view.getUint16(16, true);
+    const warningCount = view.getUint16(18, true);
+    let codeChars = '';
+    for (let i = 0; i < 4; i++) codeChars += String.fromCharCode(view.getUint8(20 + i));
+    const statusByCode = {
+      a: 'available', o: 'occupied', p: 'partially_occupied', u: 'unknown'
+    };
+    const codes = codeChars.split('').map(ch => statusByCode[ch] || 'unknown');
+
+    let offset = 24;
+    const facilityIds = [];
+    for (let i = 0; i < facilityCount; i++) {
+      facilityIds.push(String(view.getUint16(offset, true)));
+      offset += 2;
+    }
+    const dates = [];
+    const pad = value => String(value).padStart(2, '0');
+    for (let i = 0; i < dateCount; i++) {
+      dates.push(`${view.getUint16(offset, true)}-${pad(view.getUint8(offset + 2))}-${pad(view.getUint8(offset + 3))}`);
+      offset += 4;
+    }
+    const requestedMonths = [];
+    for (let i = 0; i < monthCount; i++) {
+      requestedMonths.push({ year: view.getUint16(offset, true), month: view.getUint8(offset + 2) });
+      offset += 3;
+    }
+    const warnings = [];
+    const decoder = new TextDecoder('utf-8');
+    for (let i = 0; i < warningCount; i++) {
+      const length = view.getUint16(offset, true);
+      warnings.push(decoder.decode(new Uint8Array(buffer, offset + 2, length)));
+      offset += 2 + length;
+    }
+
+    const rowBytes = Math.ceil(SLOTS_PER_DAY / 2);
+    const expectedBytes = facilityCount * dateCount * rowBytes;
+    if (buffer.byteLength - offset < expectedBytes) {
+      throw new Error('Binäre Verfügbarkeitsdatei enthält nicht genug Statuszeilen.');
+    }
+
+    const index = {};
+    for (const fid of facilityIds) {
+      index[fid] = {};
+      for (const date of dates) index[fid][date] = new Array(SLOTS_PER_DAY).fill('unknown');
+    }
+    for (let fi = 0; fi < facilityCount; fi++) {
+      for (let di = 0; di < dateCount; di++) {
+        const base = offset + (fi * dateCount + di) * rowBytes;
+        const row = index[facilityIds[fi]][dates[di]];
+        for (let slot = 0; slot < SLOTS_PER_DAY; slot++) {
+          const byte = view.getUint8(base + Math.floor(slot / 2));
+          const nibble = slot % 2 === 0 ? byte & 0x0f : byte >> 4;
+          row[slot] = codes[nibble] || 'unknown';
+        }
+      }
+    }
+
+    return {
+      format: 'availability/v3-binary',
+      generatedAt: new Date(generatedAtSeconds * 1000 + generatedAtMillis).toISOString(),
+      facilities: facilityIds,
+      dates,
+      requestedMonths,
+      warnings,
+      index
+    };
+  }
+
   return {
     SLOT_MINUTES, FIRST_SLOT_MINUTES, SLOTS_PER_DAY, STATUS_BY_CLASS,
-    parseReservationHtml, parseAvailabilityJson, mergeImports, buildAvailabilityIndex,
+    parseReservationHtml, parseAvailabilityJson, parseAvailabilityBinary, mergeImports, buildAvailabilityIndex,
     evaluateInterval, neighborAvailability, statusLabel, statusFromGerman, parseTitleEntries,
     expandCompactImport, displayStatus
   };
@@ -1893,7 +1992,8 @@ tr.row-edited { background: #fffbeb; }
     compare: new Set(),
     calMonth: null,
     calFacility: 'all',
-    calDate: null
+    calDate: null,
+    facilityLabelsReady: false
   };
 
   const clone = obj => JSON.parse(JSON.stringify(obj));
@@ -1952,8 +2052,8 @@ tr.row-edited { background: #fffbeb; }
     const facilities = $('facilityChecks');
     for (const f of H.FACILITIES) {
       const label = document.createElement('label');
-      label.className = 'check';
-      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"> <span data-facility-name="${f.id}">${f.name}</span>`;
+      label.className = 'check' + (state.facilityLabelsReady ? '' : ' pending');
+      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"${state.facilityLabelsReady ? '' : ' disabled'}> <span data-facility-name="${f.id}"></span>`;
       facilities.appendChild(label);
     }
     const weekdays = $('weekdayChecks');
@@ -1980,6 +2080,7 @@ tr.row-edited { background: #fffbeb; }
     $('searchForm').addEventListener('submit', ev => { ev.preventDefault(); runSearch(); });
     $('resetForm').addEventListener('click', () => { defaultForm(); setStatus('Formular zurückgesetzt.', 'ok'); });
     $('jsonInput').addEventListener('change', ev => importJsonFile(ev.target.files));
+    $('annotationsInput').addEventListener('change', ev => importAnnotationsFile(ev.target.files));
     $('demoButton').addEventListener('click', loadDemo);
     $('clearImports').addEventListener('click', async () => {
       if (/^https?:$/.test(location.protocol)) {
@@ -2012,9 +2113,14 @@ tr.row-edited { background: #fffbeb; }
   }
 
   function applyFacilityLabels() {
+    state.facilityLabelsReady = true;
     document.querySelectorAll('[data-facility-name]').forEach(el => {
       el.textContent = H.facilityName(el.dataset.facilityName);
     });
+    document.querySelectorAll('input[name="facility"]').forEach(input => { input.disabled = false; });
+    document.querySelectorAll('.facility-chips .check.pending').forEach(el => el.classList.remove('pending'));
+    const hint = $('facilityHint');
+    if (hint) hint.hidden = true;
     if (state.result) {
       renderResults();
       renderEditor();
@@ -2098,7 +2204,7 @@ tr.row-edited { background: #fffbeb; }
       $('dataOrigin').textContent = 'Demo (synthetisch)';
       return;
     }
-    if (!state.imports.length) {
+    if (!state.merged || !state.merged.dates || !state.merged.dates.length) {
       badge.textContent = 'Keine Daten';
       badge.className = 'badge';
       $('dataOrigin').textContent = '–';
@@ -2178,6 +2284,30 @@ tr.row-edited { background: #fffbeb; }
       state.calDate = null;
       setStatus('Keine Daten konnten gelesen werden. ' + warnings.join(' | '), 'danger');
     }
+    renderDataSummary();
+    renderCalendar();
+  }
+
+  function applyBinaryData(data) {
+    state.demo = false;
+    state.imports = [];
+    state.dataOrigin = 'hosted';
+    state.dataUpdated = data.generatedAt;
+    state.merged = {
+      sources: [{ source: 'Kalenderimport' }],
+      facilities: data.facilities,
+      dates: data.dates,
+      slots: []
+    };
+    state.index = data.index;
+    alignFormToData();
+    resetCalendarForData();
+    const bounds = dataBounds();
+    const parts = ['Automatisch geladene Verfügbarkeiten bereit.'];
+    if (bounds) parts.push(`Zeitraum ${formatDateRange(bounds)}.`);
+    if (state.dataUpdated) parts.push(`Stand ${formatTimestamp(state.dataUpdated)}.`);
+    if (data.warnings && data.warnings.length) parts.push('Hinweise: ' + data.warnings.slice(0, 3).join(' | '));
+    setStatus(parts.join(' '), data.warnings && data.warnings.length ? 'warn' : 'ok');
     renderDataSummary();
     renderCalendar();
   }
@@ -2326,6 +2456,8 @@ tr.row-edited { background: #fffbeb; }
     note.textContent = 'Gleiche 30-Minuten-Status sind zu Balken zusammengefasst. Ungeprüft heißt: keine verlässlichen Daten im Import – nie als frei verwenden.';
     host.appendChild(note);
 
+    const gridScroll = document.createElement('div');
+    gridScroll.className = 'hour-grid-scroll';
     const grid = document.createElement('div');
     grid.className = 'hour-grid';
     const corner = document.createElement('div');
@@ -2402,7 +2534,17 @@ tr.row-edited { background: #fffbeb; }
       line.appendChild(chips);
       rangeList.appendChild(line);
     });
-    host.appendChild(grid);
+
+    gridScroll.appendChild(grid);
+    for (let i = 0; i < 33; i += 2) {
+      const tick = document.createElement('div');
+      tick.className = 'hour-tick';
+      tick.style.gridColumn = String(i + 2);
+      tick.style.gridRow = '2 / -1';
+      grid.appendChild(tick);
+    }
+
+    host.appendChild(gridScroll);
     host.appendChild(rangeList);
   }
 
@@ -2499,15 +2641,36 @@ tr.row-edited { background: #fffbeb; }
     $('jsonInput').value = '';
   }
 
+  function applyAnnotationData(data) {
+    H.setFacilityLabels(data.facilities || data.rooms || data);
+    applyFacilityLabels();
+  }
+
+  async function importAnnotationsFile(files) {
+    const file = files && files[0];
+    if (!file) return;
+    try {
+      applyAnnotationData(JSON.parse(await file.text()));
+      setStatus('Raumbezeichnungen aus Datei geladen.', 'ok');
+    } catch (err) {
+      setStatus('Raumbezeichnungen konnten nicht gelesen werden: ' + err.message, 'danger');
+    }
+    $('annotationsInput').value = '';
+  }
+
   async function loadAnnotations() {
-    if (!/^https?:$/.test(location.protocol)) return;
+    if (!/^https?:$/.test(location.protocol)) {
+      const hint = $('facilityHint');
+      if (hint) hint.textContent = 'Lokale Datei: annotations.json im optionalen Bereich auswählen, um die Räume freizuschalten.';
+      return;
+    }
     try {
       const response = await fetch('annotations.json');
       if (!response.ok) return;
-      const data = await response.json();
-      H.setFacilityLabels(data.facilities || data.rooms || data);
-      applyFacilityLabels();
+      applyAnnotationData(await response.json());
     } catch (err) {
+      const hint = $('facilityHint');
+      if (hint) hint.textContent = 'Raumbezeichnungen konnten nicht geladen werden.';
       setStatus('Raumbezeichnungen konnten nicht geladen werden: ' + err.message, 'warn');
     }
   }
@@ -2518,6 +2681,13 @@ tr.row-edited { background: #fffbeb; }
       return;
     }
     setStatus('Lade Verfügbarkeiten von dieser Site …', 'ok');
+    try {
+      const response = await fetch('availability.bin');
+      if (response.ok) {
+        applyBinaryData(H.parseAvailabilityBinary(await response.arrayBuffer()));
+        return;
+      }
+    } catch (_) {}
     try {
       const response = await fetch('availability.json');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

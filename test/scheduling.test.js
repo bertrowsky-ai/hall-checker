@@ -489,6 +489,26 @@ test('generated availability.json is compact, importable and contains only known
     ['available', 'partially_occupied', 'occupied', 'unknown'].includes(s.status))));
 });
 
+test('packed binary availability matches the JSON index while being smaller', () => {
+  const jsonPath = path.join(__dirname, '..', 'availability.json');
+  const binPath = path.join(__dirname, '..', 'availability.bin');
+  if (!fs.existsSync(jsonPath) || !fs.existsSync(binPath)) return;
+  const payload = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  const binary = fs.readFileSync(binPath);
+  const parsed = av.parseAvailabilityBinary(binary);
+  assert.equal(parsed.format, 'availability/v3-binary');
+  assert.ok(binary.length < fs.statSync(jsonPath).size);
+  assert.equal(parsed.generatedAt, payload.generatedAt);
+  assert.deepEqual(parsed.facilities, payload.facilityIds.map(String));
+  const legacy = av.parseAvailabilityJson(payload);
+  const legacyIndex = av.buildAvailabilityIndex(
+    legacy.imports.flatMap(imp => imp.slots),
+    parsed.facilities,
+    parsed.dates
+  );
+  assert.deepEqual(parsed.index, legacyIndex);
+});
+
 test('room labels can be parsed from a saved calendar page', () => {
   const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'reservation-room15.html'), 'utf8');
   const labels = importer.parseRoomLabels(html);
@@ -556,12 +576,19 @@ test('first page highlights the hosted dataset instead of listing individual imp
 test('data files are preloaded and annotations do not block first render', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'template.html'), 'utf8');
   assert.match(html, /<link rel="preload" href="annotations\.json" as="fetch" crossorigin="anonymous">/);
-  assert.match(html, /<link rel="preload" href="availability\.json" as="fetch" crossorigin="anonymous">/);
+  assert.match(html, /<link rel="preload" href="availability\.bin" as="fetch" crossorigin="anonymous">/);
+  assert.match(html, /id="facilityHint"/);
+  assert.match(html, /id="annotationsInput"/);
 
   const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
   assert.doesNotMatch(app, /cache: 'no-store'/);
+  assert.match(app, /facilityLabelsReady/);
   assert.match(app, /function applyFacilityLabels/);
+  assert.match(app, /input\.disabled = false/);
   assert.match(app, /data-facility-name=/);
+  assert.match(app, /function applyBinaryData/);
+  assert.match(app, /hour-grid-scroll/);
+  assert.match(app, /hour-tick/);
   assert.doesNotMatch(app, /await loadAnnotations\(\)/);
   assert.match(app, /void loadAnnotations\(\)/);
   assert.match(app, /void autoLoadHostedData\(\)/);
@@ -572,7 +599,7 @@ test('stylesheet defines the rendered calendar and detail classes without a BOM'
   const bytes = fs.readFileSync(cssPath);
   assert.notEqual(bytes[0], 0xef, 'styles.css darf keine BOM enthalten');
   const css = bytes.toString('utf8');
-  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip', '.data-summary', '.optional-import']) {
+  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip', '.data-summary', '.optional-import', '.hour-grid-scroll', '.hour-tick', '.facility-chips .check.pending']) {
     assert.ok(css.includes(selector), `CSS-Selektor ${selector} fehlt`);
   }
 });
