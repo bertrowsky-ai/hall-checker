@@ -10,6 +10,8 @@
     merged: null,
     index: null,
     demo: false,
+    dataOrigin: null,
+    dataUpdated: null,
     config: null,
     result: null,
     selected: null,
@@ -105,17 +107,22 @@
     $('resetForm').addEventListener('click', () => { defaultForm(); setStatus('Formular zurückgesetzt.', 'ok'); });
     $('jsonInput').addEventListener('change', ev => importJsonFile(ev.target.files));
     $('demoButton').addEventListener('click', loadDemo);
-    $('clearImports').addEventListener('click', () => {
-      if (!window.confirm('Geladene Verfügbarkeiten aus dieser Sitzung entfernen?')) return;
+    $('clearImports').addEventListener('click', async () => {
+      if (/^https?:$/.test(location.protocol)) {
+        await autoLoadHostedData();
+        return;
+      }
       state.imports = [];
       state.merged = null;
       state.index = null;
       state.demo = false;
+      state.dataOrigin = null;
+      state.dataUpdated = null;
       state.calMonth = null;
       state.calDate = null;
-      refreshSources();
+      renderDataSummary();
       renderCalendar();
-      setStatus('Geladene Verfügbarkeiten entfernt.', 'ok');
+      setStatus('Geladene Verfügbarkeiten entfernt. Optional eine Datei auswählen.', 'ok');
     });
     $('calPrev').addEventListener('click', () => shiftCalendarMonth(-1));
     $('calNext').addEventListener('click', () => shiftCalendarMonth(1));
@@ -175,31 +182,47 @@
     cache.savePreferences({ form });
   }
 
-  function refreshSources() {
-    const list = $('sourceList');
-    list.textContent = '';
+  function formatDateRange(bounds) {
+    if (!bounds) return '–';
+    const fmt = new Intl.DateTimeFormat('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return `${fmt.format(new Date(bounds.start + 'T00:00:00'))} – ${fmt.format(new Date(bounds.end + 'T00:00:00'))}`;
+  }
+
+  function formatTimestamp(iso) {
+    if (!iso) return '–';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '–';
+    return new Intl.DateTimeFormat('de-AT', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(date);
+  }
+
+  function latestRetrievedAt(imported) {
+    const times = imported.map(imp => imp.retrievedAt).filter(Boolean).sort();
+    return times[times.length - 1] || null;
+  }
+
+  function renderDataSummary() {
+    const bounds = dataBounds();
+    $('dataRange').textContent = formatDateRange(bounds);
+    $('dataUpdated').textContent = formatTimestamp(state.dataUpdated);
     const badge = $('modeBadge');
     if (state.demo) {
-      badge.textContent = 'DEMO-MODUS – synthetische Daten';
+      badge.textContent = 'Demo-Daten';
       badge.className = 'badge demo';
-      const li = document.createElement('li');
-      li.textContent = H.DEMO_SOURCE;
-      list.appendChild(li);
+      $('dataOrigin').textContent = 'Demo (synthetisch)';
       return;
     }
     if (!state.imports.length) {
-      badge.textContent = 'Keine Daten geladen';
+      badge.textContent = 'Keine Daten';
       badge.className = 'badge';
+      $('dataOrigin').textContent = '–';
       return;
     }
-    badge.textContent = `${state.imports.length} Import${state.imports.length === 1 ? '' : 'e'}`;
+    const hosted = state.dataOrigin === 'hosted';
+    badge.textContent = hosted ? 'Automatisch geladen' : 'Manuell geladen';
     badge.className = 'badge';
-    for (const imp of state.imports) {
-      const li = document.createElement('li');
-      const days = [...new Set((imp.slots || []).map(s => s.date))].sort();
-      li.textContent = `${imp.source} · ${(imp.slots || []).length} Slots · ${days.length ? days[0] + ' bis ' + days[days.length - 1] : 'keine Tage'}`;
-      list.appendChild(li);
-    }
+    $('dataOrigin').textContent = hosted ? 'Automatisch von dieser Site' : 'Manuell ausgewählte Datei';
   }
 
   function isoLocalDate(date) {
@@ -243,15 +266,23 @@
     state.calDate = null;
   }
 
-  function applyImports(imported, warnings) {
+  function applyImports(imported, warnings, options) {
+    const opts = options || {};
     state.demo = false;
     state.imports = imported;
+    state.dataOrigin = opts.origin || 'manual';
+    state.dataUpdated = opts.updatedAt || latestRetrievedAt(imported);
     if (imported.length) {
       state.merged = H.mergeImports(imported);
       state.index = H.buildAvailabilityIndex(state.merged.slots, state.merged.facilities, state.merged.dates);
       const aligned = alignFormToData();
       resetCalendarForData();
-      const parts = [`${imported.length} JSON-Import(e) geladen.`];
+      const bounds = dataBounds();
+      const parts = [
+        state.dataOrigin === 'hosted' ? 'Automatisch geladene Verfügbarkeiten bereit.' : 'Manuell geladene Verfügbarkeiten bereit.'
+      ];
+      if (bounds) parts.push(`Zeitraum ${formatDateRange(bounds)}.`);
+      if (state.dataUpdated) parts.push(`Stand ${formatTimestamp(state.dataUpdated)}.`);
       if (aligned.changed) parts.push('Suchzeitraum auf verfügbare Daten begrenzt.');
       if (warnings.length) parts.push('Hinweise: ' + warnings.slice(0, 3).join(' | '));
       setStatus(parts.join(' '), warnings.length ? 'warn' : 'ok');
@@ -262,7 +293,7 @@
       state.calDate = null;
       setStatus('Keine Daten konnten gelesen werden. ' + warnings.join(' | '), 'danger');
     }
-    refreshSources();
+    renderDataSummary();
     renderCalendar();
   }
 
@@ -572,7 +603,7 @@
     try {
       const text = await file.text();
       const parsed = H.parseAvailabilityJson(text);
-      applyImports(parsed.imports, parsed.warnings);
+      applyImports(parsed.imports, parsed.warnings, { origin: 'manual' });
     } catch (err) {
       setStatus('JSON-Import fehlgeschlagen: ' + err.message, 'danger');
     }
@@ -592,15 +623,18 @@
   }
 
   async function autoLoadHostedData() {
-    if (!/^https?:$/.test(location.protocol)) return;
-    setStatus('Lade availability.json von dieser Site …', 'ok');
+    if (!/^https?:$/.test(location.protocol)) {
+      setStatus('Lokale Datei: Verfügbarkeiten im optionalen Bereich auswählen.', 'ok');
+      return;
+    }
+    setStatus('Lade Verfügbarkeiten von dieser Site …', 'ok');
     try {
       const response = await fetch('availability.json', { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const parsed = H.parseAvailabilityJson(await response.text());
-      applyImports(parsed.imports, parsed.warnings);
+      applyImports(parsed.imports, parsed.warnings, { origin: 'hosted' });
     } catch (err) {
-      setStatus('Automatisches Laden nicht möglich: ' + err.message + '. Bitte Datei manuell auswählen.', 'warn');
+      setStatus('Automatisches Laden nicht möglich: ' + err.message + '. Optional eine Datei auswählen.', 'warn');
     }
   }
 
@@ -611,11 +645,13 @@
     state.imports = [demo.imported];
     state.merged = { sources: [{ source: H.DEMO_SOURCE }], facilities: demo.facilities, dates: demo.dates, slots: demo.slots };
     state.index = demo.index;
+    state.dataOrigin = 'demo';
+    state.dataUpdated = null;
     state.result = null;
     state.selected = null;
     state.edited = null;
     resetCalendarForData();
-    refreshSources();
+    renderDataSummary();
     renderCalendar();
     setStatus('Demo-Modus aktiv: synthetische Daten. Keine echten Verfügbarkeiten!', 'warn');
   }
@@ -1072,6 +1108,7 @@
   async function bootstrap() {
     await loadAnnotations();
     initControls();
+    renderDataSummary();
     renderCalendar();
     await autoLoadHostedData();
   }

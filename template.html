@@ -25,15 +25,23 @@
 
   <section id="tab-search">
     <div class="panel">
-      <h2>1. Verfügbarkeiten laden</h2>
-      <p class="hint">Auf der gehosteten Site wird <code>availability.json</code> automatisch geladen. Aktuellere Daten können hier manuell ausgewählt werden. Es wird nie eine Reservierung abgesendet.</p>
-      <div class="actions">
-        <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
-        <button id="clearImports" type="button" class="ghost">Geladene Daten entfernen</button>
-        <button id="demoButton" type="button" class="secondary">Demo-Modus (synthetische Daten)</button>
+      <h2>1. Verfügbare Daten</h2>
+      <p class="hint">Die Termine werden automatisch aus der gehosteten Datei geladen.</p>
+      <div id="dataSummary" class="data-summary">
+        <div><span>Zeitraum</span><strong id="dataRange">–</strong></div>
+        <div><span>Stand</span><strong id="dataUpdated">–</strong></div>
+        <div><span>Quelle</span><strong id="dataOrigin">–</strong></div>
       </div>
-      <div id="status" class="notice ok" role="status" style="margin-top:12px">Noch keine Daten geladen. availability.json auswählen oder Demo starten.</div>
-      <ul id="sourceList" class="source-list"></ul>
+      <div id="status" class="notice ok" role="status" style="margin-top:12px">Lade Verfügbarkeiten …</div>
+      <details class="optional-import">
+        <summary>Optional: andere Daten verwenden</summary>
+        <p class="hint small">Nur nötig, wenn die automatisch geladenen Daten nicht passen. Eine Datei ersetzt die automatischen Daten für diese Sitzung. Es wird nie eine Reservierung abgesendet.</p>
+        <div class="actions">
+          <input id="jsonInput" type="file" accept=".json,application/json" aria-label="Verfügbarkeits-JSON-Datei availability.json">
+          <button id="clearImports" type="button" class="ghost">Automatische Daten laden</button>
+          <button id="demoButton" type="button" class="secondary">Demo-Modus (synthetische Daten)</button>
+        </div>
+      </details>
     </div>
 
     <form id="searchForm">

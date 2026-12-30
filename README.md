@@ -4,13 +4,13 @@ Eigenständige HTML-Anwendung zum Finden wiederkehrender Termine – lokal nutzb
 
 ## Starten
 
-**Gehostet:** https://bertrowsky-ai.github.io/hall-checker/ lädt `annotations.json` und `availability.json` automatisch. Für aktuellere Daten eine neue Datei erzeugen und unter **„1. Verfügbarkeiten laden“** manuell auswählen.
+**Gehostet:** https://bertrowsky-ai.github.io/hall-checker/ lädt `annotations.json` und `availability.json` automatisch. Die erste Seite zeigt den Zeitraum und den Stand der geladenen Daten. Ein eigener Import ist nur optional unter **„Optional: andere Daten verwenden“** nötig.
 
 **Lokal:**
 
 1. `index.html`, `annotations.json` und `availability.json` in denselben Ordner legen.
 2. `index.html` per Doppelklick in einem modernen Browser öffnen. Die Raumbezeichnungen werden aus `annotations.json` geladen; ohne die Datei erscheinen nummerierte Platzhalter.
-3. Unter **„1. Verfügbarkeiten laden“** die Datei `availability.json` auswählen.
+3. Den optionalen Bereich **„Andere Daten verwenden“** öffnen und die Datei `availability.json` auswählen.
 4. Bei Bedarf im Reiter **„Kalender“** prüfen, welche Tage/Slots tatsächlich importiert wurden.
 5. Suche konfigurieren und **„Suche starten“** klicken.
 

@@ -537,12 +537,28 @@ test('time selectors are limited to 30-minute steps', () => {
   }
 });
 
+test('first page highlights the hosted dataset instead of listing individual imports', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'template.html'), 'utf8');
+  for (const id of ['dataSummary', 'dataRange', 'dataUpdated', 'dataOrigin']) {
+    assert.ok(html.includes(`id="${id}"`), `${id} fehlt`);
+  }
+  assert.match(html, /<details class="optional-import">/);
+  assert.doesNotMatch(html, /id="sourceList"/);
+  assert.match(html, /Verarbeitung im Browser, ohne Reservierungsversand und ohne Automatisierung\./);
+  assert.match(html, /Es wird nie eine Reservierung abgesendet\./);
+
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /JSON-Import\(e\) geladen/);
+  assert.match(app, /origin: 'hosted'/);
+  assert.match(app, /latestRetrievedAt/);
+});
+
 test('stylesheet defines the rendered calendar and detail classes without a BOM', () => {
   const cssPath = path.join(__dirname, '..', 'src', 'styles.css');
   const bytes = fs.readFileSync(cssPath);
   assert.notEqual(bytes[0], 0xef, 'styles.css darf keine BOM enthalten');
   const css = bytes.toString('utf8');
-  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip']) {
+  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip', '.data-summary', '.optional-import']) {
     assert.ok(css.includes(selector), `CSS-Selektor ${selector} fehlt`);
   }
 });
