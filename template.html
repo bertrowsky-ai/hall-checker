@@ -62,7 +62,7 @@
           <fieldset class="compact-fieldset">
             <legend>Wochentage</legend>
             <div id="weekdayChecks" class="chips"></div>
-            <p class="hint small">Mehrere Wochentage sind Alternativen: pro Intervall wird ein Termin empfohlen.</p>
+            <p class="hint small">Mehrere Wochentage sind Alternativen: pro Woche wird ein Termin empfohlen.</p>
           </fieldset>
         </div>
 
@@ -70,11 +70,11 @@
           <h3><span class="step">2</span> Zeit &amp; Dauer</h3>
           <div class="field-row">
             <div class="field compact"><label for="duration">Dauer</label><div class="suffix"><input id="duration" type="number" min="30" step="30" value="90"><span>Min.</span></div></div>
-            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" step="1800" value="17:00"><span>–</span><input id="latestStart" type="time" step="1800" value="20:00"></div></div>
-            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" step="1800" value="18:00"></div>
-            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" step="1800" value="22:00"></div>
+            <div class="field"><label>Beginn zwischen</label><div class="range"><select id="earliestStart"></select><span>–</span><select id="latestStart"></select></div></div>
+            <div class="field"><label for="preferredStart">Wunschbeginn</label><select id="preferredStart"></select></div>
+            <div class="field"><label for="latestFinish">Spätestes Ende</label><select id="latestFinish"></select></div>
           </div>
-          <p class="hint small">Zeiteingaben werden auf halbe Stunden gerundet.</p>
+          <p class="hint small">Zeiten sind in 30-Minuten-Schritten wählbar.</p>
         </div>
 
         <div class="section-block">

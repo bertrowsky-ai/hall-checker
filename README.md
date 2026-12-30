@@ -45,6 +45,8 @@ GitHub Pages liefert den Ordner `docs/` aus: `docs/index.html`, `docs/annotation
 
 Der Workflow `.github/workflows/update-pages.yml` läuft täglich um 04:17 UTC und bei manueller Auslösung. Er aktualisiert `annotations.json` und beide Verfügbarkeitsdateien, baut `index.html`, kopiert alle vier Dateien nach `docs/` und committet Änderungen mit dem eingebauten `GITHUB_TOKEN`. Es werden keine Reservierungen abgeschickt.
 
+Für die Raumbezeichnungen gibt es bewusst nur `annotations.json`; eine binaries Variante `annotations.bin` existiert nicht und wird vom täglichen Trigger auch nicht erwartet. Der Trigger aktualisiert genau die Datei, die die App zur Laufzeit lädt.
+
 Manuell aktualisieren:
 
 ```powershell
@@ -71,10 +73,10 @@ Die Raum-Zeilen sind daher die maßgebliche Ansicht. Die Sammelansicht kann abwe
 ## Suche und Ergebnisse
 
 - Räume, Wochentage, Zeitfenster, Dauer, Rhythmus und harte Vorgaben festlegen. Standardmäßig sind Mo–Do sowie die ersten drei aus `annotations.json` bekannten Räume aktiv.
-- Bei mehreren erlaubten Wochentagen sucht die Anwendung **einen** Termin pro Intervall (z. B. pro Woche) und zeigt die Alternativen im selben Intervall im Terminplan.
+- Bei mehreren erlaubten Wochentagen sucht die Anwendung **einen** Termin pro Woche und zeigt die Alternativen für dieselbe Woche im Terminplan.
 - „Teilweise belegt“ gilt standardmäßig als belegt. Über „Weitere Optionen → Teilweise belegt zulassen“ kann es bewusst erlaubt werden.
-- „Suche starten“ erzeugt rangierte Vorschläge mit einer kompakten Zusammenfassung (Raum, Tage, Startzeiten inkl. Häufigkeit und Dauer), einer Zeitachse pro Intervall, Konflikten und Erklärung.
-- Vorschläge auswählen, im Terminplan pro Intervall eine bestätigt freie Alternative wählen und bis zu drei Vorschläge vergleichen.
+- „Suche starten“ erzeugt rangierte Vorschläge mit einer kompakten Zusammenfassung (Raum, Tage, Startzeiten inkl. Häufigkeit und Dauer), einer Terminübersicht, Konflikten und Erklärung.
+- Vorschläge auswählen, im Terminplan pro Termin eine bestätigt freie Alternative wählen und bis zu drei Vorschläge vergleichen.
 
 ## Reservierung
 
@@ -92,5 +94,5 @@ $node='C:\Users\bsabrows\.copilot\session-state\82671863-e92c-43fb-be6d-a7b0190e
 
 - Ein direktes `fetch()` der Quelldaten ist wegen fehlender CORS-Header nicht möglich; aus `file://` ist auch das Laden der lokalen Daten ohne Dateiauswahl blockiert. Auf der gehosteten Pages-Site werden die mitdeployte Binärdatei und die Raumbezeichnungen automatisch geladen.
 - Keine integrierten Feiertags-/Ferienkalender; Tage können manuell ausgeschlossen werden.
-- 30-Minuten-Auflösung der importierten Daten; alle Zeitfelder sind auf 30-Minuten-Schritte begrenzt.
+- 30-Minuten-Auflösung der importierten Daten; alle Zeitfelder sind Dropdowns mit 30-Minuten-Schritten.
 - Die gehosteten Daten werden durch den täglichen GitHub-Actions-Workflow aktualisiert; die Automatisierung sendet keine Reservierungen.

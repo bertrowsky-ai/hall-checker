@@ -217,12 +217,28 @@ input[type="file"] { font-size: 12px; max-width: 100%; }
 .metrics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .metric { background: #f2f4f7; border-radius: 999px; padding: 4px 9px; font-size: 11px; color: #475467; }
 .explain { margin-top: 10px; color: var(--muted); font-size: 12px; }
-.timeline { display: grid; gap: 5px; margin-top: 12px; }
+.timeline { margin-top: 12px; }
 .timeline-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: center; }
 .timeline-label { color: var(--muted); font-size: 11px; }
-.dots { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 2px; }
-.dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 3px; cursor: pointer; background: var(--unknown); }
-.dot.skip { background: repeating-linear-gradient(45deg, #e5e7eb 0 2px, #fff 2px 4px); border: 1px solid var(--line); }
+.dots { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.dot {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  background: var(--unknown);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dot.unknown { color: #1f2937; }
+.dot.conflict { background: var(--occupied); }
+.dot.excluded { background: repeating-linear-gradient(45deg, #e5e7eb 0 2px, #fff 2px 4px); border: 1px solid var(--line); color: var(--text); }
 .timeline-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
 .compare { display: grid; gap: 10px; }
 
@@ -337,7 +353,7 @@ tr.row-edited { background: #fffbeb; }
 .neighbor-view { min-width: 210px; }
 .neighbor-view small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
 .neighbor-bar { display: flex; gap: 2px; }
-.neighbor-bar i { flex: 1; height: 12px; border-radius: 3px; background: var(--unknown); }
+.neighbor-bar i { flex: 1; height: 12px; border-radius: 3px; }
 .neighbor-bar i.selected { outline: 2px solid var(--text); outline-offset: 1px; }
 .neighbor-labels { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--muted); font-size: 10px; }
 .neighbor-labels b { color: var(--text); font-weight: 600; }
@@ -357,7 +373,7 @@ tr.row-edited { background: #fffbeb; }
   .field.grow { grid-column: 1 / -1; }
   .range { flex-wrap: nowrap; }
   .range > span { flex: 0 0 auto; }
-  .range input { flex: 1 1 0; width: auto; min-width: 0; }
+  .range input, .range select { flex: 1 1 0; width: auto; min-width: 0; }
   .results-controls .field { min-width: 0; flex: 1 1 140px; }
   .timeline-row { grid-template-columns: 88px minmax(0, 1fr); }
   .cal-weekdays, .cal-week { gap: 4px; }
@@ -469,7 +485,7 @@ tr.row-edited { background: #fffbeb; }
           <fieldset class="compact-fieldset">
             <legend>Wochentage</legend>
             <div id="weekdayChecks" class="chips"></div>
-            <p class="hint small">Mehrere Wochentage sind Alternativen: pro Intervall wird ein Termin empfohlen.</p>
+            <p class="hint small">Mehrere Wochentage sind Alternativen: pro Woche wird ein Termin empfohlen.</p>
           </fieldset>
         </div>
 
@@ -477,11 +493,11 @@ tr.row-edited { background: #fffbeb; }
           <h3><span class="step">2</span> Zeit &amp; Dauer</h3>
           <div class="field-row">
             <div class="field compact"><label for="duration">Dauer</label><div class="suffix"><input id="duration" type="number" min="30" step="30" value="90"><span>Min.</span></div></div>
-            <div class="field"><label>Beginn zwischen</label><div class="range"><input id="earliestStart" type="time" step="1800" value="17:00"><span>–</span><input id="latestStart" type="time" step="1800" value="20:00"></div></div>
-            <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" step="1800" value="18:00"></div>
-            <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" step="1800" value="22:00"></div>
+            <div class="field"><label>Beginn zwischen</label><div class="range"><select id="earliestStart"></select><span>–</span><select id="latestStart"></select></div></div>
+            <div class="field"><label for="preferredStart">Wunschbeginn</label><select id="preferredStart"></select></div>
+            <div class="field"><label for="latestFinish">Spätestes Ende</label><select id="latestFinish"></select></div>
           </div>
-          <p class="hint small">Zeiteingaben werden auf halbe Stunden gerundet.</p>
+          <p class="hint small">Zeiten sind in 30-Minuten-Schritten wählbar.</p>
         </div>
 
         <div class="section-block">
@@ -2016,6 +2032,30 @@ tr.row-edited { background: #fffbeb; }
     allowMissing: { fallback: 0, min: 0, max: 52, step: 1 }
   };
 
+  const TIME_GROUPS = [
+    { label: 'Nacht', from: 0, to: 330 },
+    { label: 'Morgen', from: 360, to: 690 },
+    { label: 'Mittag', from: 720, to: 840 },
+    { label: 'Nachmittag', from: 870, to: 1080 },
+    { label: 'Abend', from: 1110, to: 1425 }
+  ];
+
+  function populateTimeSelects() {
+    for (const id of Object.keys(TIME_FIELDS)) {
+      const select = $(id);
+      if (!select || select.options.length) continue;
+      for (const group of TIME_GROUPS) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = group.label;
+        for (let minutes = group.from; minutes <= group.to; minutes += 30) {
+          const value = H.formatMinutes(minutes);
+          optgroup.appendChild(new Option(value, value));
+        }
+        select.appendChild(optgroup);
+      }
+    }
+  }
+
   function snapTimeInput(id, fallback) {
     const minutes = H.parseMinutes($(id).value);
     if (minutes === null) {
@@ -2104,6 +2144,7 @@ tr.row-edited { background: #fffbeb; }
       label.innerHTML = `<input type="checkbox" name="weekday" value="${w.v}"> ${w.n}`;
       weekdays.appendChild(label);
     }
+    populateTimeSelects();
     defaultForm();
 
     const prefs = cache.loadPreferences();
@@ -2803,7 +2844,7 @@ tr.row-edited { background: #fffbeb; }
 
   function intervalTimelineHtml(intervals, schedule, excluded) {
     if (!intervals || !intervals.length) return '';
-    return '<div class="timeline">' + intervals.map(interval => {
+    return '<div class="timeline"><div class="dots">' + intervals.map(interval => {
       const appointment = schedule.appointments.find(a => a.intervalIndex === interval.index);
       const skipped = schedule.skipped.find(s => s.intervalIndex === interval.index);
       let state = 'unknown';
@@ -2819,8 +2860,8 @@ tr.row-edited { background: #fffbeb; }
         detail = `Nicht enthalten: ${skipped.reason}`;
       } else if (excluded.includes(date)) state = 'excluded';
       const label = `${interval.index + 1}`;
-      return `<button type="button" class="dot ${state}" data-date="${date}" title="Intervall ${interval.index + 1} · ${date}\n${detail}" aria-label="Intervall ${interval.index + 1}: ${detail}">${label}</button>`;
-    }).join('') + '</div>';
+      return `<button type="button" class="dot ${state}" data-date="${date}" title="Termin ${interval.index + 1} · ${date}\n${detail}" aria-label="Termin ${interval.index + 1}: ${detail}">${label}</button>`;
+    }).join('') + '</div></div>';
   }
 
   function countSummary(items, getKey, getLabel, options) {
@@ -3104,8 +3145,8 @@ tr.row-edited { background: #fffbeb; }
     }
     const s = state.edited;
     const original = state.result.schedules.find(x => x.id === s.id) || { appointments: [] };
-    let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Intervall. Die Auswahl zeigt bestätigt freie Alternativen im selben Intervall.</p>`;
-    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Umgebung</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
+    let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Woche. Die Auswahl zeigt bestätigt freie Alternativen für diese Woche.</p>`;
+    html += '<table><thead><tr><th>Termin</th><th>Datum</th><th>Termin / Alternative</th><th>Umgebung</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
     for (let i = 0; i < s.appointments.length; i++) {
       const a = s.appointments[i];
       const originalAppt = original.appointments.find(o => o.intervalIndex === a.intervalIndex || o.date === a.date);
@@ -3115,7 +3156,7 @@ tr.row-edited { background: #fffbeb; }
       const values = new Set(options.map(alternativeSelectValue));
       if (!values.has(alternativeSelectValue(current))) options.unshift(current);
       html += `<tr class="${edited ? 'row-edited' : ''}">
-        <td data-label="Intervall">${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
+        <td data-label="Termin">${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
         <td data-label="Datum"><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
         <td data-label="Termin"><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
         <td data-label="Umgebung">${neighborAvailabilityHtml(a)}</td>
@@ -3126,7 +3167,7 @@ tr.row-edited { background: #fffbeb; }
     for (let i = 0; i < s.skipped.length; i++) {
       const skip = s.skipped[i];
       const opts = intervalOptions(skip.intervalIndex);
-      html += `<tr><td data-label="Intervall">${(skip.intervalIndex ?? i) + 1}</td>
+      html += `<tr><td data-label="Termin">${(skip.intervalIndex ?? i) + 1}</td>
         <td data-label="Datum"><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
         <td data-label="Termin"><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
         <td data-label="Umgebung"></td>

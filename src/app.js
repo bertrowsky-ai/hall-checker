@@ -42,6 +42,30 @@
     allowMissing: { fallback: 0, min: 0, max: 52, step: 1 }
   };
 
+  const TIME_GROUPS = [
+    { label: 'Nacht', from: 0, to: 330 },
+    { label: 'Morgen', from: 360, to: 690 },
+    { label: 'Mittag', from: 720, to: 840 },
+    { label: 'Nachmittag', from: 870, to: 1080 },
+    { label: 'Abend', from: 1110, to: 1425 }
+  ];
+
+  function populateTimeSelects() {
+    for (const id of Object.keys(TIME_FIELDS)) {
+      const select = $(id);
+      if (!select || select.options.length) continue;
+      for (const group of TIME_GROUPS) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = group.label;
+        for (let minutes = group.from; minutes <= group.to; minutes += 30) {
+          const value = H.formatMinutes(minutes);
+          optgroup.appendChild(new Option(value, value));
+        }
+        select.appendChild(optgroup);
+      }
+    }
+  }
+
   function snapTimeInput(id, fallback) {
     const minutes = H.parseMinutes($(id).value);
     if (minutes === null) {
@@ -130,6 +154,7 @@
       label.innerHTML = `<input type="checkbox" name="weekday" value="${w.v}"> ${w.n}`;
       weekdays.appendChild(label);
     }
+    populateTimeSelects();
     defaultForm();
 
     const prefs = cache.loadPreferences();
@@ -829,7 +854,7 @@
 
   function intervalTimelineHtml(intervals, schedule, excluded) {
     if (!intervals || !intervals.length) return '';
-    return '<div class="timeline">' + intervals.map(interval => {
+    return '<div class="timeline"><div class="dots">' + intervals.map(interval => {
       const appointment = schedule.appointments.find(a => a.intervalIndex === interval.index);
       const skipped = schedule.skipped.find(s => s.intervalIndex === interval.index);
       let state = 'unknown';
@@ -845,8 +870,8 @@
         detail = `Nicht enthalten: ${skipped.reason}`;
       } else if (excluded.includes(date)) state = 'excluded';
       const label = `${interval.index + 1}`;
-      return `<button type="button" class="dot ${state}" data-date="${date}" title="Intervall ${interval.index + 1} · ${date}\n${detail}" aria-label="Intervall ${interval.index + 1}: ${detail}">${label}</button>`;
-    }).join('') + '</div>';
+      return `<button type="button" class="dot ${state}" data-date="${date}" title="Termin ${interval.index + 1} · ${date}\n${detail}" aria-label="Termin ${interval.index + 1}: ${detail}">${label}</button>`;
+    }).join('') + '</div></div>';
   }
 
   function countSummary(items, getKey, getLabel, options) {
@@ -1130,8 +1155,8 @@
     }
     const s = state.edited;
     const original = state.result.schedules.find(x => x.id === s.id) || { appointments: [] };
-    let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Intervall. Die Auswahl zeigt bestätigt freie Alternativen im selben Intervall.</p>`;
-    html += '<table><thead><tr><th>Intervall</th><th>Datum</th><th>Termin / Alternative</th><th>Umgebung</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
+    let html = `<p class="hint">Vorschlag ${s.id.replace('candidate-', '')} · Eignung ${s.metrics.score} · ${s.metrics.confirmed} bestätigt · ${s.metrics.conflicts} Konflikte · ${s.metrics.unknown} ungeprüft<br>Ein Termin pro Woche. Die Auswahl zeigt bestätigt freie Alternativen für diese Woche.</p>`;
+    html += '<table><thead><tr><th>Termin</th><th>Datum</th><th>Termin / Alternative</th><th>Umgebung</th><th>Status</th><th>Aktion</th></tr></thead><tbody>';
     for (let i = 0; i < s.appointments.length; i++) {
       const a = s.appointments[i];
       const originalAppt = original.appointments.find(o => o.intervalIndex === a.intervalIndex || o.date === a.date);
@@ -1141,7 +1166,7 @@
       const values = new Set(options.map(alternativeSelectValue));
       if (!values.has(alternativeSelectValue(current))) options.unshift(current);
       html += `<tr class="${edited ? 'row-edited' : ''}">
-        <td data-label="Intervall">${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
+        <td data-label="Termin">${(a.intervalIndex ?? i) + 1}${edited ? '<br><small>geändert</small>' : ''}</td>
         <td data-label="Datum"><strong>${escapeHtml(a.date)}</strong><br><small>${H.weekdayLabel(a.date)}</small></td>
         <td data-label="Termin"><select data-alternative="${i}">${alternativeOptionsHtml(options, alternativeSelectValue(current))}</select></td>
         <td data-label="Umgebung">${neighborAvailabilityHtml(a)}</td>
@@ -1152,7 +1177,7 @@
     for (let i = 0; i < s.skipped.length; i++) {
       const skip = s.skipped[i];
       const opts = intervalOptions(skip.intervalIndex);
-      html += `<tr><td data-label="Intervall">${(skip.intervalIndex ?? i) + 1}</td>
+      html += `<tr><td data-label="Termin">${(skip.intervalIndex ?? i) + 1}</td>
         <td data-label="Datum"><strong>${escapeHtml(skip.date)}</strong><br><small>${H.weekdayLabel(skip.date)}</small></td>
         <td data-label="Termin"><select data-skip="${i}"><option value="">Keine Alternative</option>${alternativeOptionsHtml(opts, '')}</select></td>
         <td data-label="Umgebung"></td>

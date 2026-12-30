@@ -545,19 +545,24 @@ test('neighbor availability handles the start of the day', () => {
   assert.ok(ctx.slots.every(s => s.index >= 0 && s.index < av.SLOTS_PER_DAY));
 });
 
-test('time selectors are limited to 30-minute steps', () => {
+test('time selectors are half-hour dropdowns', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'template.html'), 'utf8');
   const timeInputs = html.match(/<input\b[^>]*type="time"[^>]*>/g) || [];
-  assert.equal(timeInputs.length, 4);
-  assert.ok(timeInputs.every(tag => /step="1800"/.test(tag)));
+  assert.equal(timeInputs.length, 0);
+  for (const id of ['earliestStart', 'latestStart', 'preferredStart', 'latestFinish']) {
+    assert.match(html, new RegExp(`<select id="${id}"></select>`));
+  }
   assert.match(html, /<form id="searchForm" novalidate>/);
-  assert.match(html, /Zeiteingaben werden auf halbe Stunden gerundet\./);
+  assert.match(html, /Zeiten sind in 30-Minuten-Schritten wählbar\./);
   for (const id of ['prep', 'cleanup']) {
     const match = html.match(new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`));
     assert.ok(match, `${id} input fehlt`);
     assert.match(match[0], /step="30"/);
   }
   const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.match(app, /function populateTimeSelects/);
+  assert.match(app, /for \(let minutes = group\.from; minutes <= group\.to; minutes \+= 30\)/);
+  assert.match(app, /populateTimeSelects\(\);/);
   assert.match(app, /function snapTimeInput/);
   assert.match(app, /addEventListener\('change', \(\) => snapTimeInput/);
   assert.match(app, /function normalizeNumberInput/);
@@ -606,7 +611,35 @@ test('stylesheet defines the rendered calendar and detail classes without a BOM'
   const bytes = fs.readFileSync(cssPath);
   assert.notEqual(bytes[0], 0xef, 'styles.css darf keine BOM enthalten');
   const css = bytes.toString('utf8');
-  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip', '.data-summary', '.optional-import', '.hour-grid-scroll', '.hour-tick', '.facility-chips .check.pending']) {
+  for (const selector of [':root', '.cal-cell', '.cal-weekdays', '.day-bar', '.hour-grid', '.hour-head', '.row-label', '.hour-cell', '.range-summary', '.range-row', '.chip', '.data-summary', '.optional-import', '.hour-grid-scroll', '.hour-tick', '.facility-chips .check.pending', '.dots', '.dot.excluded']) {
     assert.ok(css.includes(selector), `CSS-Selektor ${selector} fehlt`);
   }
+});
+
+test('appointment dots render as numbered chips in a single scrollable row', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.match(app, /'<div class="timeline"><div class="dots">' \+ intervals\.map/);
+  assert.match(app, /title="Termin \$\{interval\.index \+ 1\}/);
+
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+  assert.match(css, /\.dots \{ display: flex; gap: 5px; overflow-x: auto;/);
+  assert.match(css, /width: 26px;[\s\S]*?height: 26px;[\s\S]*?display: inline-flex;/);
+  const neighborRule = css.match(/\.neighbor-bar i \{([^}]*)\}/);
+  assert.ok(neighborRule, 'Regel für .neighbor-bar i fehlt');
+  assert.doesNotMatch(neighborRule[1], /background/);
+});
+
+test('visible wording uses Termin instead of Intervall', () => {
+  const template = fs.readFileSync(path.join(__dirname, '..', 'template.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  assert.doesNotMatch(template, /Intervall/);
+  assert.doesNotMatch(app, /Intervall/);
+  assert.doesNotMatch(readme, /Intervall/);
+});
+
+test('daily workflow commits the generated binary availability file', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'update-pages.yml'), 'utf8');
+  assert.match(workflow, /node scripts\/update-annotations\.js/);
+  assert.match(workflow, /git add annotations\.json availability\.json availability\.bin index\.html docs\//);
 });
