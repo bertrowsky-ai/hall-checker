@@ -550,11 +550,18 @@ test('time selectors are limited to 30-minute steps', () => {
   const timeInputs = html.match(/<input\b[^>]*type="time"[^>]*>/g) || [];
   assert.equal(timeInputs.length, 4);
   assert.ok(timeInputs.every(tag => /step="1800"/.test(tag)));
+  assert.match(html, /<form id="searchForm" novalidate>/);
+  assert.match(html, /Zeiteingaben werden auf halbe Stunden gerundet\./);
   for (const id of ['prep', 'cleanup']) {
     const match = html.match(new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`));
     assert.ok(match, `${id} input fehlt`);
     assert.match(match[0], /step="30"/);
   }
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.match(app, /function snapTimeInput/);
+  assert.match(app, /addEventListener\('change', \(\) => snapTimeInput/);
+  assert.match(app, /function normalizeNumberInput/);
+  assert.match(app, /addEventListener\('change', \(\) => normalizeNumberInput/);
 });
 
 test('first page highlights the hosted dataset instead of listing individual imports', () => {

@@ -25,6 +25,46 @@
 
   const clone = obj => JSON.parse(JSON.stringify(obj));
 
+  const TIME_FIELDS = {
+    earliestStart: '17:00',
+    latestStart: '20:00',
+    preferredStart: '18:00',
+    latestFinish: '22:00'
+  };
+
+  const NUMBER_FIELDS = {
+    duration: { fallback: 90, min: 30, max: 1440, step: 30 },
+    intervalWeeks: { fallback: 1, min: 1, max: 8, step: 1 },
+    occurrences: { fallback: 0, min: 0, max: 104, step: 1 },
+    increment: { fallback: 30, min: 30, max: 480, step: 30 },
+    prep: { fallback: 0, min: 0, max: 480, step: 30 },
+    cleanup: { fallback: 0, min: 0, max: 480, step: 30 },
+    allowMissing: { fallback: 0, min: 0, max: 52, step: 1 }
+  };
+
+  function snapTimeInput(id, fallback) {
+    const minutes = H.parseMinutes($(id).value);
+    if (minutes === null) {
+      $(id).value = fallback;
+      return fallback;
+    }
+    const rounded = Math.round(minutes / 30) * 30;
+    const snapped = H.formatMinutes(Math.min(23 * 60 + 30, Math.max(0, rounded)));
+    $(id).value = snapped;
+    return snapped;
+  }
+
+  function normalizeNumberInput(id) {
+    const rule = NUMBER_FIELDS[id];
+    const raw = String($(id).value).trim();
+    if (!raw) return rule.fallback;
+    const parsed = Number(raw);
+    const bounded = Number.isFinite(parsed) ? Math.min(rule.max, Math.max(rule.min, parsed)) : rule.fallback;
+    const snapped = Math.min(rule.max, Math.max(rule.min, Math.round((bounded - rule.min) / rule.step) * rule.step + rule.min));
+    $(id).value = String(snapped);
+    return snapped;
+  }
+
   function setStatus(message, kind) {
     const el = $('status');
     el.textContent = message;
@@ -101,6 +141,15 @@
       }
     }
 
+    for (const [id, fallback] of Object.entries(TIME_FIELDS)) {
+      snapTimeInput(id, fallback);
+      $(id).addEventListener('change', () => snapTimeInput(id, fallback));
+    }
+    for (const id of Object.keys(NUMBER_FIELDS)) {
+      normalizeNumberInput(id);
+      $(id).addEventListener('change', () => normalizeNumberInput(id));
+    }
+
     for (const tab of document.querySelectorAll('nav.tabs button')) {
       tab.addEventListener('click', () => showTab(tab.dataset.tab));
     }
@@ -157,35 +206,27 @@
 
   function readConfig() {
     const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
-    const num = (id, fallback) => { const v = parseFloat($(id).value); return isFinite(v) ? v : fallback; };
-    const snapTime = (id, fallback) => {
-      const minutes = H.parseMinutes($(id).value);
-      if (minutes === null) return fallback;
-      const snapped = H.formatMinutes(Math.round(minutes / 30) * 30);
-      $(id).value = snapped;
-      return snapped;
-    };
     return {
       facilityIds: checked('facility'),
       weekdays: checked('weekday').map(Number),
       preferredFacilityIds: checked('facility'),
       startDate: $('startDate').value,
       endDate: $('endDate').value,
-      occurrences: $('occurrences').value ? num('occurrences', 0) : 0,
-      intervalWeeks: num('intervalWeeks', 1),
-      durationMinutes: num('duration', 90),
-      earliestStart: snapTime('earliestStart', '17:00'),
-      latestStart: snapTime('latestStart', '20:00'),
-      latestFinish: snapTime('latestFinish', '22:00'),
-      preferredStart: snapTime('preferredStart', '18:00'),
-      incrementMinutes: num('increment', 30),
-      prepMinutes: num('prep', 0),
-      cleanupMinutes: num('cleanup', 0),
+      occurrences: normalizeNumberInput('occurrences'),
+      intervalWeeks: normalizeNumberInput('intervalWeeks'),
+      durationMinutes: normalizeNumberInput('duration'),
+      earliestStart: snapTimeInput('earliestStart', TIME_FIELDS.earliestStart),
+      latestStart: snapTimeInput('latestStart', TIME_FIELDS.latestStart),
+      latestFinish: snapTimeInput('latestFinish', TIME_FIELDS.latestFinish),
+      preferredStart: snapTimeInput('preferredStart', TIME_FIELDS.preferredStart),
+      incrementMinutes: normalizeNumberInput('increment'),
+      prepMinutes: normalizeNumberInput('prep'),
+      cleanupMinutes: normalizeNumberInput('cleanup'),
       sameFacility: $('sameFacility').checked,
       sameWeekday: $('sameWeekday').checked,
       sameStart: $('sameStart').checked,
       requireFullCoverage: $('requireFull').checked,
-      allowMissing: num('allowMissing', 0),
+      allowMissing: normalizeNumberInput('allowMissing'),
       allowPartial: $('allowPartial').checked,
       excludedDates: $('excludedDates').value.split(/[,;\s]+/).map(s => H.parseIsoDate(s)).filter(Boolean),
       resultLimit: 12

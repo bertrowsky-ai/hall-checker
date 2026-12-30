@@ -47,7 +47,7 @@
       </details>
     </div>
 
-    <form id="searchForm">
+    <form id="searchForm" novalidate>
       <div class="panel form-panel">
         <h2>2. Termin definieren</h2>
         <p class="hint">Wann, wie lange und in welchen Räumen? Den Rest gibt es bei „Weitere Optionen“.</p>
@@ -74,6 +74,7 @@
             <div class="field"><label for="preferredStart">Wunschbeginn</label><input id="preferredStart" type="time" step="1800" value="18:00"></div>
             <div class="field"><label for="latestFinish">Spätestes Ende</label><input id="latestFinish" type="time" step="1800" value="22:00"></div>
           </div>
+          <p class="hint small">Zeiteingaben werden auf halbe Stunden gerundet.</p>
         </div>
 
         <div class="section-block">
