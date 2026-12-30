@@ -553,6 +553,20 @@ test('first page highlights the hosted dataset instead of listing individual imp
   assert.match(app, /latestRetrievedAt/);
 });
 
+test('data files are preloaded and annotations do not block first render', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'template.html'), 'utf8');
+  assert.match(html, /<link rel="preload" href="annotations\.json" as="fetch" crossorigin="anonymous">/);
+  assert.match(html, /<link rel="preload" href="availability\.json" as="fetch" crossorigin="anonymous">/);
+
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /cache: 'no-store'/);
+  assert.match(app, /function applyFacilityLabels/);
+  assert.match(app, /data-facility-name=/);
+  assert.doesNotMatch(app, /await loadAnnotations\(\)/);
+  assert.match(app, /void loadAnnotations\(\)/);
+  assert.match(app, /void autoLoadHostedData\(\)/);
+});
+
 test('stylesheet defines the rendered calendar and detail classes without a BOM', () => {
   const cssPath = path.join(__dirname, '..', 'src', 'styles.css');
   const bytes = fs.readFileSync(cssPath);

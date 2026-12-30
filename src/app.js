@@ -79,7 +79,7 @@
     for (const f of H.FACILITIES) {
       const label = document.createElement('label');
       label.className = 'check';
-      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"> ${f.name}`;
+      label.innerHTML = `<input type="checkbox" name="facility" value="${f.id}"> <span data-facility-name="${f.id}">${f.name}</span>`;
       facilities.appendChild(label);
     }
     const weekdays = $('weekdayChecks');
@@ -135,6 +135,17 @@
     $('rerunButton').addEventListener('click', () => { showTab('search'); $('searchForm').requestSubmit(); });
     $('backToResults').addEventListener('click', () => showTab('results'));
     $('copySummary').addEventListener('click', copySummary);
+  }
+
+  function applyFacilityLabels() {
+    document.querySelectorAll('[data-facility-name]').forEach(el => {
+      el.textContent = H.facilityName(el.dataset.facilityName);
+    });
+    if (state.result) {
+      renderResults();
+      renderEditor();
+      renderReservation();
+    }
   }
 
   function readConfig() {
@@ -314,6 +325,7 @@
       for (const fid of state.merged.facilities) {
         const option = document.createElement('option');
         option.value = fid;
+        option.dataset.facilityName = fid;
         const facility = H.FACILITIES.find(f => f.id === fid);
         option.textContent = facility ? facility.name : fid;
         select.appendChild(option);
@@ -456,12 +468,13 @@
     }
     const rows = [];
     if (state.calFacility === 'all') {
-      rows.push({ name: 'Sammelansicht', row: aggregateRow(date) });
+      rows.push({ name: 'Sammelansicht', fid: null, row: aggregateRow(date) });
     }
     for (const fid of calendarFacilityIds()) {
       const facility = H.FACILITIES.find(f => f.id === fid);
       rows.push({
         name: facility ? facility.name : fid,
+        fid,
         row: state.index[fid] && state.index[fid][date]
       });
     }
@@ -482,6 +495,7 @@
       label.className = 'row-label';
       label.style.gridColumn = '1';
       label.style.gridRow = gridRow;
+      if (item.fid) label.dataset.facilityName = item.fid;
       label.textContent = item.name;
       grid.appendChild(label);
 
@@ -500,6 +514,7 @@
       line.className = 'range-row';
       const lineLabel = document.createElement('span');
       lineLabel.className = 'range-label';
+      if (item.fid) lineLabel.dataset.facilityName = item.fid;
       lineLabel.textContent = item.name;
       const chips = document.createElement('span');
       chips.className = 'chips';
@@ -613,10 +628,11 @@
   async function loadAnnotations() {
     if (!/^https?:$/.test(location.protocol)) return;
     try {
-      const response = await fetch('annotations.json', { cache: 'no-store' });
+      const response = await fetch('annotations.json');
       if (!response.ok) return;
       const data = await response.json();
       H.setFacilityLabels(data.facilities || data.rooms || data);
+      applyFacilityLabels();
     } catch (err) {
       setStatus('Raumbezeichnungen konnten nicht geladen werden: ' + err.message, 'warn');
     }
@@ -629,7 +645,7 @@
     }
     setStatus('Lade Verfügbarkeiten von dieser Site …', 'ok');
     try {
-      const response = await fetch('availability.json', { cache: 'no-store' });
+      const response = await fetch('availability.json');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const parsed = H.parseAvailabilityJson(await response.text());
       applyImports(parsed.imports, parsed.warnings, { origin: 'hosted' });
@@ -1105,12 +1121,12 @@
     }
   }
 
-  async function bootstrap() {
-    await loadAnnotations();
+  function bootstrap() {
     initControls();
     renderDataSummary();
     renderCalendar();
-    await autoLoadHostedData();
+    void loadAnnotations();
+    void autoLoadHostedData();
   }
 
   bootstrap();
